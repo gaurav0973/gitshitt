@@ -139,13 +139,6 @@ export function validateCommand(
         };
       }
 
-      if (!/^HEAD(~\d+)?$/.test(command.resetTarget)) {
-        return {
-          valid: false,
-          reason: "Only HEAD or HEAD~<n> targets are supported",
-        };
-      }
-
       return { valid: true };
 
     default:

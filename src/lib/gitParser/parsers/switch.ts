@@ -27,6 +27,7 @@ export function parseSwitch(parts: string[], rawInput: string): CommandResult {
       type: "switch",
       branchName: parts[2],
       createBranch: true,
+      startPoint: parts[3],
       rawInput,
     };
   }

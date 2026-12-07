@@ -3,6 +3,7 @@
  * Snapshots are never mutated, only replaced.
  */
 import type { GitState } from "./gitState";
+import { mergeText, withConflictMarkers } from "./lineMerge";
 
 export type Files = Record<string, string>;
 
@@ -43,21 +44,44 @@ export function setFile(
   return next;
 }
 
-/** Three-way merge, one whole file at a time. */
-export function mergeTrees(base: Files, ours: Files, theirs: Files) {
+/**
+ * Three-way merge of two snapshots. A file changed on both sides is merged
+ * line by line; `marked` holds the files that still conflict, with markers.
+ */
+export function mergeTrees(
+  base: Files,
+  ours: Files,
+  theirs: Files,
+  label = "theirs",
+) {
   let files: Files = { ...ours };
   const conflicts: string[] = [];
+  const marked: Files = {};
 
   for (const path of allPaths(base, ours, theirs)) {
-    if (theirs[path] === base[path] || theirs[path] === ours[path]) continue;
-    if (ours[path] === base[path]) {
-      files = setFile(files, path, theirs[path]);
-    } else {
-      conflicts.push(path);
+    const mine = ours[path];
+    const other = theirs[path];
+    if (other === base[path] || other === mine) continue;
+    if (mine === base[path]) {
+      files = setFile(files, path, other);
+      continue;
     }
+
+    // One side deleted the file: there are no lines to merge
+    if (mine === undefined || other === undefined) {
+      marked[path] = withConflictMarkers(mine, other, label);
+    } else {
+      const merged = mergeText(base[path], mine, other, label);
+      if (!merged.conflict) {
+        files = setFile(files, path, merged.text);
+        continue;
+      }
+      marked[path] = merged.text;
+    }
+    conflicts.push(path);
   }
 
-  return { files, conflicts };
+  return { files, conflicts, marked };
 }
 
 export function conflictMessage(conflicts: string[], action: string): string {

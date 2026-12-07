@@ -1,11 +1,12 @@
 import type { ParsedCommand } from "../gitParser";
 import type { Branch, GitState } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
+import { resolveRef, restoreCommits } from "./refs";
 import type { ExecutionResult } from "./types";
 
 /**
- * Execute: git branch <name>
- * Creates a new branch at the current commit
+ * Execute: git branch <name> [start]
+ * Creates a new branch at the current commit, or at the given one
  */
 export function executeBranch(
   command: ParsedCommand,
@@ -27,10 +28,21 @@ export function executeBranch(
     };
   }
 
+  const start = command.startPoint
+    ? resolveRef(state, command.startPoint)
+    : state.HEAD;
+  if (start === null) {
+    return {
+      success: false,
+      message: `fatal: not a valid commit: '${command.startPoint}'`,
+    };
+  }
+
   const newState = deepCloneGitState(state);
+  restoreCommits(newState, start);
   const newBranch: Branch = {
     name: branchName,
-    headCommitId: state.HEAD,
+    headCommitId: start,
     createdAt: Date.now(),
   };
 

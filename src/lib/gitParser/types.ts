@@ -19,7 +19,13 @@ export type GitCommandType =
   | "tag"
   | "pull"
   | "log"
-  | "status";
+  | "status"
+  | "cherry-pick"
+  | "revert"
+  | "continue"
+  | "abort"
+  | "stash"
+  | "reflog";
 
 export interface ParsedCommand {
   type: GitCommandType;
@@ -36,6 +42,12 @@ export interface ParsedCommand {
   paths?: string[];
   remoteName?: string;
   remoteBranch?: string;
+  ref?: string;
+  startPoint?: string;
+  operation?: "merge" | "cherry-pick" | "revert";
+  stashAction?: "push" | "list" | "pop" | "apply" | "drop";
+  stashIndex?: number;
+  includeUntracked?: boolean;
   rawInput: string;
 }
 

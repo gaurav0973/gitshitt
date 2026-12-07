@@ -12,6 +12,10 @@ export function parseMerge(parts: string[], rawInput: string): CommandResult {
     return { type: "merge-abort", rawInput };
   }
 
+  if (parts[1] === "--continue") {
+    return { type: "continue", operation: "merge", rawInput };
+  }
+
   // Check for --squash flag
   if (parts[1] === "--squash") {
     squash = true;

@@ -8,9 +8,11 @@ import {
   type TerminalOutput,
 } from "@/components/TerminalComponent";
 import { ConflictEditor } from "@/components/ConflictEditor";
+import { GoalBar } from "@/components/GoalBar";
 import { GitGraphComponent } from "@/components/GitGraphComponent";
 import { type GitState, createEmptyGitState } from "@/lib/gitState";
 import { writeFile } from "@/lib/gitConflicts";
+import { LESSONS, startLesson } from "@/lib/lessons";
 import { runCommand } from "@/lib/runCommand";
 import { DEMOS, type DemoType } from "@/lib/demoCommands";
 import { gitConfig } from "@/lib/gitGraphConfig";
@@ -69,6 +71,8 @@ export default function GitVisualizerPage() {
   const [lastCommand, setLastCommand] = useState("");
   const [lastOutput, setLastOutput] = useState("");
   const [sessionStatus, setSessionStatus] = useState<string | null>(null);
+  const [lessonStart, setLessonStart] = useState<GitState | null>(null);
+  const [lessonRun, setLessonRun] = useState(0);
 
   const { user, isSignedIn, refresh } = useAppUser();
   const sessionTrackedRef = useRef(false);
@@ -130,6 +134,12 @@ export default function GitVisualizerPage() {
     if (!demoMode || currentDemoCommands.length === 0) return undefined;
     return Math.min(1, demoIndex / Math.max(1, currentDemoCommands.length));
   }, [demoMode, demoIndex, currentDemoCommands.length]);
+
+  const lesson = LESSONS.find((l) => selectedDemo === `lesson:${l.id}`);
+  const lessonDone = Boolean(
+    lesson && lessonStart && lesson.isComplete(gitState, lessonStart),
+  );
+  const nextQuest = QUESTS.find((q) => !completedQuestIds.includes(q.id));
 
   useEffect(() => {
     setCompletedQuestIds(getCompletedQuestIds());
@@ -212,6 +222,7 @@ export default function GitVisualizerPage() {
       return;
     }
 
+    if (lesson) setSelectedDemo("merge");
     setGitState(deserializeGitState(detailData.session.gitState));
     setSessionStatus(`Loaded "${detailData.session.name}"`);
     terminalRef.current?.clearHistory?.();
@@ -243,6 +254,19 @@ export default function GitVisualizerPage() {
     [],
   );
 
+  // A lesson has its own goal; elsewhere, check the quests
+  const checkGoals = (newState: GitState, previousState: GitState) => {
+    if (!lesson || !lessonStart) {
+      checkQuests(newState, previousState);
+    } else if (
+      !lesson.isComplete(previousState, lessonStart) &&
+      lesson.isComplete(newState, lessonStart)
+    ) {
+      playSuccess();
+      confetti({ particleCount: 65, spread: 70, origin: { y: 0.4 } });
+    }
+  };
+
   const runFromEditor = (command: string) => {
     const result = runCommand(command, gitState);
     const timestamp = Date.now();
@@ -260,7 +284,7 @@ export default function GitVisualizerPage() {
     setLastOutput(result.message);
     if (result.newState) {
       setGitState(result.newState);
-      checkQuests(result.newState, gitState);
+      checkGoals(result.newState, gitState);
     }
   };
 
@@ -376,6 +400,9 @@ export default function GitVisualizerPage() {
   };
 
   const DEMO_OPTIONS: GroupedSelectOption[] = [
+    { key: "lessons-title", label: "Rescue Lessons", isGroupTitle: true },
+    ...LESSONS.map((l) => ({ key: `lesson:${l.id}`, label: l.title })),
+    { key: "sep-0", label: "", isSeparator: true },
     { key: "merges-title", label: "Basic Merges", isGroupTitle: true },
     { key: "merge", label: "Simple Merge" },
     { key: "fast_forward_merge", label: "Fast-Forward Merge" },
@@ -439,7 +466,7 @@ export default function GitVisualizerPage() {
     // Update git state if command succeeded
     if (result.newState) {
       setGitState(result.newState);
-      checkQuests(result.newState, gitState);
+      checkGoals(result.newState, gitState);
     }
 
     if (isSignedIn && !isDemoPlayback) {
@@ -608,10 +635,16 @@ export default function GitVisualizerPage() {
     }
   };
 
-  const resetGit = () => {
+  /** Empty the sandbox, or build the starting repo if a lesson is chosen. */
+  const resetGit = (choice = selectedDemo) => {
     playBoing();
     stopDemo();
-    setGitState(createEmptyGitState());
+    const chosen = LESSONS.find((l) => choice === `lesson:${l.id}`);
+    const start = chosen ? startLesson(chosen) : null;
+    setLessonStart(start);
+    setLessonRun((run) => run + 1);
+    setNewlyUnlockedQuest(null);
+    setGitState(start ?? createEmptyGitState());
     setDemoIndex(0);
     setSelectedCommitId(null);
     terminalRef.current?.clearHistory?.();
@@ -636,8 +669,7 @@ export default function GitVisualizerPage() {
             value={selectedDemo}
             onChange={(value) => {
               setSelectedDemo(value);
-              stopDemo();
-              resetGit();
+              resetGit(value);
             }}
             options={DEMO_OPTIONS}
             className="w-full text-xs"
@@ -660,7 +692,7 @@ export default function GitVisualizerPage() {
             </SecondaryButton>
           ))}
         <SecondaryButton
-          onClick={resetGit}
+          onClick={() => resetGit()}
           className="shrink-0 px-2.5 py-1.5 text-xs sm:px-3"
         >
           <RotateCcw size={14} />
@@ -714,6 +746,30 @@ export default function GitVisualizerPage() {
           </div>
         )}
 
+        {lesson ? (
+          <GoalBar
+            key={`${lesson.id}-${lessonRun}`}
+            label="Lesson"
+            title={lesson.title}
+            goal={lesson.goal}
+            hints={lesson.hints}
+            done={lessonDone}
+            onRestart={() => resetGit()}
+            onExit={() => {
+              setSelectedDemo("merge");
+              resetGit("merge");
+            }}
+          />
+        ) : nextQuest && !demoMode ? (
+          <GoalBar
+            key={nextQuest.id}
+            label="Next goal"
+            title={nextQuest.title}
+            goal={nextQuest.description}
+            hints={[nextQuest.hintCommand]}
+          />
+        ) : null}
+
         <div
           className={cn(
             "grid min-h-0 flex-1 grid-rows-2 gap-2 pb-16 sm:pb-4",
@@ -741,7 +797,7 @@ export default function GitVisualizerPage() {
           >
             <div className="graph-sticker-header">
               <span className="text-xs font-bold">
-                {gitState.merge ? "Merge in progress" : "Commit graph"}
+                {gitState.merge ? "Conflict to resolve" : "Commit graph"}
               </span>
               <div className="flex items-center gap-1">
                 <PillTab
@@ -768,6 +824,7 @@ export default function GitVisualizerPage() {
                   onEdit={(path, content) =>
                     setGitState(writeFile(gitState, path, content))
                   }
+                  key={lessonRun}
                   onRun={runFromEditor}
                 />
               </div>

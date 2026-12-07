@@ -37,8 +37,12 @@ Interactive terminal and live commit graph in the presentation preset.
 - `git tag <name>`
 - `git log`
 - `git log --oneline`
-- `git reset --hard HEAD~<n>`
-- `git reset --soft HEAD~<n>`
+- `git reset --hard <commit>`
+- `git reset --soft <commit>`
+- `git revert <commit>`
+- `git cherry-pick <commit>`
+- `git stash` (`-u`, `-m`), `git stash list|pop|apply|drop`
+- `git reflog`
 - `git status`
 - `git pull` / `git pull origin <branch>`
 - `git commit -am "message"`
@@ -50,7 +54,17 @@ Sandbox file commands: `echo "text" > file`, `echo "text" >> file`, `touch`, `rm
 
 A conflicting `git merge` or `git pull` writes conflict markers into the file. Resolve it, then run `git add` and `git commit`. Pro users also get a visual editor. Try the "Merge Conflict" demo.
 
+Merging is line by line: changes to different parts of one file combine, and only overlapping or touching changes conflict.
+
+`git cherry-pick`, `git revert` and `git stash pop` can conflict too. Finish with `git <command> --continue` or `--abort`; after a stash conflict, `git add` is enough.
+
 Conflicts in `git rebase` and `git merge --squash` are refused for now.
+
+A `<commit>` can be `HEAD~2`, `HEAD@{1}`, a branch, a tag or a commit id.
+
+## Rescue Lessons
+
+Pick one from the demo menu. Each lesson builds a broken repo, states a goal and gives hints. Lessons are data in `src/lib/lessons.ts`.
 
 ## Tech Stack
 

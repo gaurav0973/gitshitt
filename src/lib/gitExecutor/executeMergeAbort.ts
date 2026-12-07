@@ -3,16 +3,16 @@ import { deepCloneGitState } from "./deepCloneGitState";
 import type { ExecutionResult } from "./types";
 
 /**
- * Execute: git merge --abort
+ * Execute: git merge|cherry-pick|revert --abort
  * Puts files back as they were before the merge. Files created since then
  * that git does not track are kept.
  */
-export function executeMergeAbort(state: GitState): ExecutionResult {
-  if (!state.merge) {
-    return {
-      success: false,
-      message: "fatal: There is no merge to abort (MERGE_HEAD missing).",
-    };
+export function executeMergeAbort(
+  state: GitState,
+  kind: "merge" | "cherry-pick" | "revert" = "merge",
+): ExecutionResult {
+  if (!state.merge || (state.merge.kind ?? "merge") !== kind) {
+    return { success: false, message: `fatal: There is no ${kind} to abort.` };
   }
 
   const { before } = state.merge;
@@ -27,5 +27,9 @@ export function executeMergeAbort(state: GitState): ExecutionResult {
   newState.workdir = { ...before.workdir, ...Object.fromEntries(created) };
   newState.merge = null;
 
-  return { success: true, message: "Merge aborted.", newState };
+  return {
+    success: true,
+    message: `${kind[0].toUpperCase()}${kind.slice(1)} aborted.`,
+    newState,
+  };
 }

@@ -2,6 +2,7 @@ import { moveFiles, treeOf } from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
 import type { Branch, GitState } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
+import { resolveRef, restoreCommits } from "./refs";
 import type { ExecutionResult } from "./types";
 
 /**
@@ -33,10 +34,20 @@ export function executeCheckout(
       };
     }
 
-    // Create new branch at current commit
+    const start = command.startPoint
+      ? resolveRef(state, command.startPoint)
+      : state.HEAD;
+    if (start === null) {
+      return {
+        success: false,
+        message: `fatal: not a valid commit: '${command.startPoint}'`,
+      };
+    }
+    restoreCommits(newState, start);
+
     const newBranch: Branch = {
       name: branchName,
-      headCommitId: state.HEAD,
+      headCommitId: start,
       createdAt: Date.now(),
     };
     newState.branches.set(branchName, newBranch);
@@ -48,7 +59,7 @@ export function executeCheckout(
     const moved = moveFiles(
       state,
       treeOf(state, state.HEAD),
-      treeOf(state, targetBranch.headCommitId),
+      treeOf(newState, targetBranch.headCommitId),
     );
     if ("error" in moved) {
       return { success: false, message: moved.error };

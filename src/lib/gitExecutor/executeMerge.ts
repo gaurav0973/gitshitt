@@ -1,13 +1,4 @@
-import { withConflictMarkers } from "../gitConflicts";
-import {
-  changesBetween,
-  conflictMessage,
-  type Files,
-  mergeTrees,
-  moveFiles,
-  setFile,
-  treeOf,
-} from "../gitFiles";
+import { conflictMessage, mergeTrees, moveFiles, treeOf } from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
 import { gitConfig } from "../gitGraphConfig";
 import { generateCommitId, type Commit, type GitState } from "../gitState";
@@ -15,6 +6,7 @@ import { deepCloneGitState } from "./deepCloneGitState";
 import { executeSquashMerge } from "./executeSquashMerge";
 import { findMergeBase } from "./findMergeBase";
 import { isAncestor } from "./isAncestor";
+import { startConflict } from "./startConflict";
 import type { ExecutionResult } from "./types";
 
 /**
@@ -70,8 +62,13 @@ export function executeMerge(
   const sourceFiles = treeOf(state, sourceBranch.headCommitId);
   const base = findMergeBase(state.HEAD, sourceBranch.headCommitId, state);
   const merged = canFastForward
-    ? { files: sourceFiles, conflicts: [] }
-    : mergeTrees(treeOf(state, base ?? ""), headFiles, sourceFiles);
+    ? { files: sourceFiles, conflicts: [], marked: {} }
+    : mergeTrees(
+        treeOf(state, base ?? ""),
+        headFiles,
+        sourceFiles,
+        sourceBranchName,
+      );
 
   if (merged.conflicts.length > 0) {
     if (command.squash) {
@@ -80,7 +77,16 @@ export function executeMerge(
         message: conflictMessage(merged.conflicts, "squash merge"),
       };
     }
-    return startConflictedMerge(state, sourceBranchName, merged);
+    return startConflict(
+      state,
+      merged,
+      {
+        kind: "merge",
+        label: sourceBranchName,
+        theirs: sourceBranch.headCommitId,
+      },
+      "Automatic merge failed; fix conflicts and then commit the result.",
+    );
   }
 
   const moved = moveFiles(state, headFiles, merged.files);
@@ -136,65 +142,6 @@ export function executeMerge(
   return {
     success: true,
     message: `Merged '${sourceBranchName}' into '${state.currentBranch}'`,
-    newState,
-  };
-}
-
-function startConflictedMerge(
-  state: GitState,
-  label: string,
-  merged: { files: Files; conflicts: string[] },
-): ExecutionResult {
-  const headFiles = treeOf(state, state.HEAD);
-  const index = state.index ?? {};
-
-  if (changesBetween(headFiles, index).length > 0) {
-    return {
-      success: false,
-      message: "error: commit your staged changes before merging.",
-    };
-  }
-
-  const theirs = state.branches.get(label)?.headCommitId ?? "";
-  const theirFiles = treeOf(state, theirs);
-  let target = merged.files;
-  for (const path of merged.conflicts) {
-    target = setFile(
-      target,
-      path,
-      withConflictMarkers(headFiles[path], theirFiles[path], label),
-    );
-  }
-
-  const moved = moveFiles(state, headFiles, target);
-  if ("error" in moved) {
-    return { success: false, message: moved.error };
-  }
-
-  // Conflicted files stay unstaged until the user resolves them
-  let stagedIndex = moved.index;
-  for (const path of merged.conflicts) {
-    stagedIndex = setFile(stagedIndex, path, headFiles[path]);
-  }
-
-  const newState = deepCloneGitState(state);
-  newState.index = stagedIndex;
-  newState.workdir = moved.workdir;
-  newState.merge = {
-    theirs,
-    label,
-    conflicts: merged.conflicts,
-    before: { index, workdir: state.workdir ?? {} },
-  };
-
-  return {
-    success: true,
-    message: [
-      ...merged.conflicts.map(
-        (path) => `CONFLICT (content): Merge conflict in ${path}`,
-      ),
-      "Automatic merge failed; fix conflicts and then commit the result.",
-    ].join("\n"),
     newState,
   };
 }

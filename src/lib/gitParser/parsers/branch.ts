@@ -60,6 +60,7 @@ export function parseBranch(parts: string[], rawInput: string): CommandResult {
   return {
     type: "branch",
     branchName: rawFlag,
+    startPoint: parts[2],
     rawInput,
   };
 }

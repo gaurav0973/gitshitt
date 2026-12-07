@@ -83,7 +83,7 @@ export const QUESTS: Quest[] = [
     title: "Merge branches",
     subtitle: "Combine two histories",
     description: "Return to main and merge feature into it.",
-    hintCommand: "git checkout main && git merge feature",
+    hintCommand: "git checkout main, then git merge feature",
     xp: 300,
     badge: "Merge",
     color: "peach",

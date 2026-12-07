@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEMOS } from "../src/lib/demoCommands";
+import { LESSONS, startLesson } from "../src/lib/lessons";
+import { mergeText, resolveMarkers } from "../src/lib/lineMerge";
 import { withConflictMarkers } from "../src/lib/gitConflicts";
 import { createEmptyGitState, type GitState } from "../src/lib/gitState";
 import {
@@ -386,4 +388,184 @@ test("saved sessions keep files and the remote", () => {
   const loaded = deserializeGitState(JSON.parse(json));
   assert.equal(status(loaded), status(state));
   assert.deepEqual(loaded.remote, state.remote);
+});
+
+const FOUR_LINES = [
+  "echo one > a.txt",
+  "echo two >> a.txt",
+  "echo three >> a.txt",
+  "echo four >> a.txt",
+  "git add .",
+  "git commit -m base",
+];
+
+/** main edits the first line, feature edits the last one. */
+const APART = [
+  ...FOUR_LINES,
+  "git checkout -b feature",
+  "echo one > a.txt",
+  "echo two >> a.txt",
+  "echo three >> a.txt",
+  "echo FOUR >> a.txt",
+  "git commit -am theirs",
+  "git checkout main",
+  "echo ONE > a.txt",
+  "echo two >> a.txt",
+  "echo three >> a.txt",
+  "echo four >> a.txt",
+  "git commit -am ours",
+];
+
+const read = (state: GitState, path = "a.txt") =>
+  exec(state, `cat ${path}`).message;
+
+test("changes to different lines of one file merge cleanly", () => {
+  for (const command of ["git merge feature", "git rebase feature"]) {
+    const state = run([...APART, command]);
+    assert.equal(state.merge ?? null, null, command);
+    assert.equal(read(state), "ONE\ntwo\nthree\nFOUR", command);
+    assert.match(status(state), /working tree clean/, command);
+  }
+});
+
+test("line merge: only overlapping or touching changes conflict", () => {
+  const base = "a\nb\nc\nd\ne";
+  assert.deepEqual(
+    mergeText(base, "a\nb\nc\nd\ne\nf", "x\na\nb\nc\nd\ne", "t"),
+    {
+      text: "x\na\nb\nc\nd\ne\nf",
+      conflict: false,
+    },
+  );
+  assert.deepEqual(mergeText(base, "a\nc\nd\ne", "a\nb\nc\nd\nE", "t"), {
+    text: "a\nc\nd\nE",
+    conflict: false,
+  });
+  assert.equal(
+    mergeText(base, "a\nB\nc\nd\ne", "a\nB\nc\nd\ne", "t").conflict,
+    false,
+  );
+  assert.equal(
+    mergeText(base, "a\nB\nc\nd\ne", "a\nb\nC\nd\ne", "t").conflict,
+    true,
+  );
+  assert.equal(
+    mergeText(base, "a\nc\nd\ne", "a\nB\nc\nd\ne", "t").conflict,
+    true,
+  );
+});
+
+test("keeping a side keeps the other side's separate changes", () => {
+  const { text } = mergeText(
+    "a\nb\nc\nd",
+    "A\nb\nc\nours",
+    "a\nb\nc\ntheirs",
+    "t",
+  );
+  assert.equal(resolveMarkers(text, "ours"), "A\nb\nc\nours");
+  assert.equal(resolveMarkers(text, "theirs"), "A\nb\nc\ntheirs");
+  assert.equal(resolveMarkers(text, "both"), "A\nb\nc\nours\ntheirs");
+});
+
+test("every lesson starts unsolved and its solution solves it", () => {
+  for (const lesson of LESSONS) {
+    const start = startLesson(lesson);
+    assert.equal(lesson.isComplete(start, start), false, lesson.id);
+    const solved = run(lesson.solution, start);
+    assert.equal(lesson.isComplete(solved, start), true, lesson.id);
+  }
+});
+
+test("revert adds a commit that undoes an earlier one", () => {
+  const state = run([
+    ...TRACKED,
+    "echo two >> a.txt",
+    "git commit -am add",
+    "git revert HEAD",
+  ]);
+  assert.equal(read(state), "one");
+  assert.deepEqual(history(state, "main"), ['Revert "add"', "add", "base"]);
+  assert.equal(exec(state, "git revert nope").success, false);
+});
+
+test("cherry-pick copies one commit, by id as well as by name", () => {
+  const before = run(FEATURE_FILE);
+  const id = head(before, "feature").toLowerCase();
+  const state = run([`git cherry-pick ${id}`], before);
+  assert.equal(exec(state, "ls").message, "a.txt\nf.txt");
+  assert.notEqual(head(state, "main"), head(before, "feature"));
+  assert.equal(state.commits.get(head(state, "main"))?.parentIds, undefined);
+  assert.equal(exec(state, "git cherry-pick feature").success, false);
+});
+
+test("a conflicting cherry-pick can be continued or aborted", () => {
+  const before = run(CLASH);
+  const conflicted = run(["git cherry-pick feature"], before);
+  assert.deepEqual(conflicted.merge?.conflicts, ["a.txt"]);
+  assert.equal(exec(conflicted, "git merge --abort").success, false);
+  assert.equal(exec(conflicted, "git cherry-pick --continue").success, false);
+
+  const aborted = run(["git cherry-pick --abort"], conflicted);
+  assert.deepEqual(aborted.workdir, before.workdir);
+
+  const done = run(
+    ["echo both > a.txt", "git add .", "git cherry-pick --continue"],
+    conflicted,
+  );
+  const tip = done.commits.get(head(done, "main"));
+  assert.equal(tip?.message, "t");
+  assert.equal(tip?.parentIds, undefined);
+  assert.equal(done.merge, null);
+});
+
+test("stash puts changes aside and brings them back unstaged", () => {
+  const dirty = run([...TRACKED, "echo two >> a.txt", "touch new.txt"]);
+  const stashed = run(["git stash"], dirty);
+  assert.equal(read(stashed), "one");
+  assert.equal(exec(stashed, "ls").message, "a.txt\nnew.txt");
+  assert.match(exec(stashed, "git stash list").message, /stash@\{0\}: WIP on/);
+
+  const popped = run(["git stash pop"], stashed);
+  assert.equal(read(popped), "one\ntwo");
+  assert.match(status(popped), /not staged for commit/);
+  assert.equal(popped.stash?.length, 0);
+
+  const all = run(["git stash -u"], dirty);
+  assert.equal(exec(all, "ls").message, "a.txt");
+  assert.equal(
+    exec(run(["git stash pop"], all), "ls").message,
+    "a.txt\nnew.txt",
+  );
+});
+
+test("a conflicting stash pop keeps the entry until dropped", () => {
+  const conflicted = run([
+    ...TRACKED,
+    "echo mine > a.txt",
+    "git stash",
+    "echo other > a.txt",
+    "git commit -am other",
+    "git stash pop",
+  ]);
+  assert.equal(conflicted.merge?.kind, "stash");
+  assert.equal(conflicted.stash?.length, 1);
+  const done = run(["echo both > a.txt", "git add a.txt"], conflicted);
+  assert.equal(done.merge, null);
+  assert.equal(run(["git stash drop"], done).stash?.length, 0);
+});
+
+test("reflog finds commits removed by reset, and a saved session keeps it", () => {
+  const before = run([...TRACKED, "echo two >> a.txt", "git commit -am two"]);
+  const lost = head(before, "main");
+  const reset = run(["git reset --hard HEAD~1"], before);
+  assert.ok(!reset.commits.has(lost));
+  assert.match(exec(reset, "git reflog").message, new RegExp(`${lost} HEAD@`));
+
+  const loaded = deserializeGitState(
+    JSON.parse(JSON.stringify(serializeGitState(reset))),
+  );
+  const rescued = run([`git branch rescue ${lost}`], loaded);
+  assert.equal(head(rescued, "rescue"), lost);
+  assert.deepEqual(history(rescued, "rescue"), ["two", "base"]);
+  assert.equal(read(run(["git checkout rescue"], rescued)), "one\ntwo");
 });

@@ -6,7 +6,11 @@ import {
   PrimaryLink,
   SecondaryButton,
 } from "@/components/playful/buttons";
-import { conflictSides, hasConflictMarkers } from "@/lib/gitConflicts";
+import {
+  conflictSides,
+  hasConflictMarkers,
+  resolveMarkers,
+} from "@/lib/gitConflicts";
 import type { GitState } from "@/lib/gitState";
 
 interface ConflictEditorProps {
@@ -30,22 +34,32 @@ export function ConflictEditor({
   const merge = state.merge;
   if (!merge) return null;
 
+  const kind = merge.kind ?? "merge";
+  // A stash conflict is finished by git add, so there is no commit step
+  const finish =
+    kind === "merge"
+      ? "git commit"
+      : kind === "stash"
+        ? null
+        : `git ${kind} --continue`;
+
   if (!isPro) {
-    return <LockedEditor files={merge.conflicts} />;
+    return <LockedEditor files={merge.conflicts} finish={finish} />;
   }
 
   const path = merge.conflicts.includes(selected)
     ? selected
     : merge.conflicts[0];
-  const abort = (
-    <SecondaryButton
-      type="button"
-      onClick={() => onRun("git merge --abort")}
-      className="px-3 py-1.5 text-xs"
-    >
-      Abort merge
-    </SecondaryButton>
-  );
+  const abort =
+    kind === "stash" ? null : (
+      <SecondaryButton
+        type="button"
+        onClick={() => onRun(`git ${kind} --abort`)}
+        className="px-3 py-1.5 text-xs"
+      >
+        Abort {kind}
+      </SecondaryButton>
+    );
 
   if (!path) {
     return (
@@ -54,15 +68,15 @@ export function ConflictEditor({
           All conflicts resolved
         </p>
         <p className="text-sm text-muted-foreground">
-          One step left: commit to finish merging {merge.label}.
+          One step left: run {finish} to finish.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <SecondaryButton
             type="button"
-            onClick={() => onRun("git commit")}
+            onClick={() => onRun(finish ?? "git commit")}
             className="px-3 py-1.5 text-xs"
           >
-            Complete merge
+            Complete {kind}
           </SecondaryButton>
           {abort}
         </div>
@@ -72,7 +86,19 @@ export function ConflictEditor({
 
   const { ours, theirs } = conflictSides(state, path);
   const content = state.workdir?.[path];
-  const both = [ours, theirs].filter((side) => side !== undefined).join("\n");
+  // Resolve only the conflicting lines, keeping both sides' other changes.
+  // If one side deleted the file, keeping a side means keeping the whole file.
+  const marked = merge.marked?.[path] ?? content ?? "";
+  const keep = (side: "ours" | "theirs" | "both") => {
+    if (ours !== undefined && theirs !== undefined) {
+      return resolveMarkers(marked, side);
+    }
+    return side === "ours"
+      ? ours
+      : side === "theirs"
+        ? theirs
+        : (ours ?? theirs);
+  };
   const unfinished = content !== undefined && hasConflictMarkers(content);
 
   return (
@@ -99,21 +125,21 @@ export function ConflictEditor({
       <div className="flex flex-wrap gap-2">
         <SecondaryButton
           type="button"
-          onClick={() => onEdit(path, ours)}
+          onClick={() => onEdit(path, keep("ours"))}
           className="px-3 py-1.5 text-xs"
         >
           Keep yours
         </SecondaryButton>
         <SecondaryButton
           type="button"
-          onClick={() => onEdit(path, theirs)}
+          onClick={() => onEdit(path, keep("theirs"))}
           className="px-3 py-1.5 text-xs"
         >
           Keep theirs
         </SecondaryButton>
         <SecondaryButton
           type="button"
-          onClick={() => onEdit(path, both)}
+          onClick={() => onEdit(path, keep("both"))}
           className="px-3 py-1.5 text-xs"
         >
           Keep both
@@ -162,11 +188,17 @@ function Side({ title, content }: { title: string; content?: string }) {
   );
 }
 
-function LockedEditor({ files }: { files: string[] }) {
+function LockedEditor({
+  files,
+  finish,
+}: {
+  files: string[];
+  finish: string | null;
+}) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 overflow-y-auto p-4 text-center">
       <p className="font-heading text-lg font-extrabold">
-        {files.length ? "Merge conflict!" : "Conflicts resolved"}
+        {files.length ? "Conflict!" : "Conflicts resolved"}
       </p>
       {files.length ? (
         <div className="space-y-1 text-sm text-muted-foreground">
@@ -176,11 +208,11 @@ function LockedEditor({ files }: { files: string[] }) {
             echo "your answer" &gt; {files[0]}
           </p>
           <p className="font-mono text-xs">git add {files[0]}</p>
-          <p className="font-mono text-xs">git commit</p>
+          {finish ? <p className="font-mono text-xs">{finish}</p> : null}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Run git commit in the terminal to finish the merge.
+          Run {finish} in the terminal to finish.
         </p>
       )}
       <p className="text-sm">

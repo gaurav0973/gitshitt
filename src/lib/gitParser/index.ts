@@ -14,6 +14,7 @@ import { parseBranch } from "./parsers/branch";
 import { parseCheckout } from "./parsers/checkout";
 import { parseSwitch } from "./parsers/switch";
 import { parseMerge } from "./parsers/merge";
+import { parsePick, parseStash } from "./parsers/rescue";
 import {
   parsePull,
   parseRebase,
@@ -84,6 +85,13 @@ export function parseGitCommand(input: string): CommandResult {
         return parseLog(parts, input);
       case "status":
         return parseStatus(parts, input);
+      case "cherry-pick":
+      case "revert":
+        return parsePick(mainCommand, parts, input);
+      case "stash":
+        return parseStash(parts, input);
+      case "reflog":
+        return { type: "reflog", rawInput: input };
       default:
         return {
           error: true,

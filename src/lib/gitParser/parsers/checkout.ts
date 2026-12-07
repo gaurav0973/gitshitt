@@ -31,6 +31,7 @@ export function parseCheckout(
       type: "checkout",
       branchName: parts[2],
       createBranch: true,
+      startPoint: parts[3],
       rawInput,
     };
   }

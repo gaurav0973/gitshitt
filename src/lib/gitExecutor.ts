@@ -14,9 +14,11 @@ import { executeCommit } from "./gitExecutor/executeCommit";
 import { executeLog } from "./gitExecutor/executeLog";
 import { executeMerge } from "./gitExecutor/executeMerge";
 import { executeMergeAbort } from "./gitExecutor/executeMergeAbort";
+import { executePick } from "./gitExecutor/executePick";
 import { executePull } from "./gitExecutor/executePull";
 import { executeRebase } from "./gitExecutor/executeRebase";
 import { executeReset } from "./gitExecutor/executeReset";
+import { executeStash } from "./gitExecutor/executeStash";
 import { executeSquash } from "./gitExecutor/executeSquash";
 import { executeStatus } from "./gitExecutor/executeStatus";
 import { executeTag } from "./gitExecutor/executeTag";
@@ -50,53 +52,19 @@ export function executeCommand(
   }
 
   if (currentState.merge && blockedWhileMerging(command)) {
+    const kind = currentState.merge.kind ?? "merge";
     return {
       success: false,
       message:
-        "error: you have a merge in progress. Finish it with git commit, or run git merge --abort.",
+        kind === "stash"
+          ? "error: you have stash conflicts. Fix the files and run git add."
+          : `error: you have a ${kind} in progress. Finish it with git commit, or run git ${kind} --abort.`,
     };
   }
 
   try {
-    switch (command.type) {
-      case "commit":
-        return executeCommit(command, currentState);
-      case "add":
-        return executeAdd(command, currentState);
-      case "branch":
-        return executeBranch(command, currentState);
-      case "branch-delete":
-        return executeBranchDelete(command, currentState);
-      case "checkout":
-        return executeCheckout(command, currentState);
-      case "switch":
-        return executeCheckout(command, currentState);
-      case "merge":
-        return executeMerge(command, currentState);
-      case "merge-abort":
-        return executeMergeAbort(currentState);
-      case "pull":
-        return executePull(command, currentState);
-      case "rebase":
-        return executeRebase(command, currentState);
-      case "squash":
-        return executeSquash(command, currentState);
-      case "tag":
-        return executeTag(command, currentState);
-      case "branch-list":
-        return executeBranchList(currentState);
-      case "log":
-        return executeLog(command, currentState);
-      case "status":
-        return executeStatus(currentState);
-      case "reset":
-        return executeReset(command, currentState);
-      default:
-        return {
-          success: false,
-          message: "Unknown command",
-        };
-    }
+    const result = dispatch(command, currentState);
+    return recordReflog(command, currentState, result);
   } catch (err) {
     return {
       success: false,
@@ -105,9 +73,121 @@ export function executeCommand(
   }
 }
 
+/** Note every move of HEAD, so that git reflog can find old commits. */
+function recordReflog(
+  command: ParsedCommand,
+  before: GitState,
+  result: ExecutionResult,
+): ExecutionResult {
+  const after = result.newState;
+  if (
+    !after?.HEAD ||
+    (after.HEAD === before.HEAD && after.currentBranch === before.currentBranch)
+  ) {
+    return result;
+  }
+
+  let action = command.rawInput.trim().replace(/^git\s+/i, "");
+  if (command.type === "commit") {
+    action = `commit: ${after.commits.get(after.HEAD)?.message ?? ""}`;
+  } else if (after.currentBranch !== before.currentBranch) {
+    action = `checkout: moving from ${before.currentBranch} to ${after.currentBranch}`;
+  }
+
+  after.reflog = [{ id: after.HEAD, action }, ...(after.reflog ?? [])].slice(
+    0,
+    100,
+  );
+  return result;
+}
+
+function dispatch(
+  command: ParsedCommand,
+  currentState: GitState,
+): ExecutionResult {
+  switch (command.type) {
+    case "commit":
+      return executeCommit(command, currentState);
+    case "add":
+      return executeAdd(command, currentState);
+    case "branch":
+      return executeBranch(command, currentState);
+    case "branch-delete":
+      return executeBranchDelete(command, currentState);
+    case "checkout":
+      return executeCheckout(command, currentState);
+    case "switch":
+      return executeCheckout(command, currentState);
+    case "merge":
+      return executeMerge(command, currentState);
+    case "merge-abort":
+      return executeMergeAbort(currentState);
+    case "pull":
+      return executePull(command, currentState);
+    case "rebase":
+      return executeRebase(command, currentState);
+    case "squash":
+      return executeSquash(command, currentState);
+    case "tag":
+      return executeTag(command, currentState);
+    case "branch-list":
+      return executeBranchList(currentState);
+    case "log":
+      return executeLog(command, currentState);
+    case "status":
+      return executeStatus(currentState);
+    case "reset":
+      return executeReset(command, currentState);
+    case "cherry-pick":
+    case "revert":
+      return executePick(command, currentState);
+    case "continue":
+      if (
+        !currentState.merge ||
+        (currentState.merge.kind ?? "merge") !== command.operation
+      ) {
+        return {
+          success: false,
+          message: `fatal: There is no ${command.operation} in progress.`,
+        };
+      }
+      return executeCommit(
+        { type: "commit", rawInput: command.rawInput },
+        currentState,
+      );
+    case "abort":
+      return executeMergeAbort(currentState, command.operation);
+    case "stash":
+      return executeStash(command, currentState);
+    case "reflog":
+      return {
+        success: true,
+        message:
+          currentState.reflog
+            ?.map((entry, i) => `${entry.id} HEAD@{${i}}: ${entry.action}`)
+            .join("\n") || "(reflog is empty)",
+      };
+    default:
+      return {
+        success: false,
+        message: "Unknown command",
+      };
+  }
+}
+
 function blockedWhileMerging(command: ParsedCommand): boolean {
   if (command.type === "reset") return command.resetMode !== "--hard";
-  return ["checkout", "switch", "merge", "pull", "rebase", "squash"].includes(
-    command.type,
-  );
+  if (command.type === "stash") {
+    return command.stashAction !== "list" && command.stashAction !== "drop";
+  }
+  return [
+    "checkout",
+    "switch",
+    "merge",
+    "pull",
+    "rebase",
+    "squash",
+    "cherry-pick",
+    "revert",
+  ].includes(command.type);
 }

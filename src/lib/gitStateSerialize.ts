@@ -12,6 +12,9 @@ interface SerializedGitState {
   remote?: GitState["remote"];
   tracking?: GitState["tracking"];
   merge?: GitState["merge"];
+  reflog?: GitState["reflog"];
+  stash?: GitState["stash"];
+  lost?: GitState["lost"];
 }
 
 export function serializeGitState(state: GitState): SerializedGitState {
@@ -27,6 +30,9 @@ export function serializeGitState(state: GitState): SerializedGitState {
     remote: state.remote,
     tracking: state.tracking,
     merge: state.merge,
+    reflog: state.reflog,
+    stash: state.stash,
+    lost: state.lost,
   };
 }
 
@@ -45,5 +51,8 @@ export function deserializeGitState(data: unknown): GitState {
     remote: obj.remote,
     tracking: obj.tracking,
     merge: obj.merge,
+    reflog: obj.reflog,
+    stash: obj.stash,
+    lost: obj.lost,
   };
 }

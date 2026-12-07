@@ -56,12 +56,20 @@ export function executeAdd(
     hasConflictMarkers(workdir[file] ?? ""),
   );
   const names = Array.from(new Set([...staged, ...resolved]));
+  // A stash conflict needs no commit: resolving every file finishes it
+  const stashDone = state.merge?.kind === "stash" && unresolved.size === 0;
+  if (stashDone) newState.merge = null;
 
   let message = names.length
     ? `Staged: ${names.join(", ")}`
     : "Nothing new to stage";
   if (marked.length) {
     message += `\nWarning: conflict markers are still in ${marked.join(", ")}`;
+  }
+
+  if (stashDone) {
+    message +=
+      "\nStash conflicts resolved. Remove the entry with git stash drop.";
   }
 
   return { success: true, message, newState };

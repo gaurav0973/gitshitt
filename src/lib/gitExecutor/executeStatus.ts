@@ -50,7 +50,12 @@ export function executeStatus(state: GitState): ExecutionResult {
       ...unmerged.map((path) => `  both modified: ${path}`),
     );
   } else if (state.merge) {
-    lines.push("All conflicts fixed but you are still merging.");
+    const kind = state.merge.kind ?? "merge";
+    lines.push(
+      kind === "merge"
+        ? "All conflicts fixed but you are still merging."
+        : `All conflicts fixed. Run git ${kind} --continue.`,
+    );
   }
 
   if (staged.length) lines.push("Changes to be committed:", ...list(staged));

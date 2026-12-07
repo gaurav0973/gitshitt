@@ -25,10 +25,13 @@ export function executeCommit(
   if (merging && command.branchName) {
     return { success: false, message: "Finish the merge first." };
   }
+  // Only a real merge gets two parents; cherry-pick and revert get one
+  const isMerge = merging && (merging.kind ?? "merge") === "merge";
 
   const message =
     command.message ||
-    (merging
+    merging?.message ||
+    (isMerge
       ? `Merge branch '${merging.label}' into '${state.currentBranch}'`
       : "");
   if (!message) {
@@ -100,7 +103,7 @@ export function executeCommit(
     timestamp: Date.now(),
     branch: targetBranchName,
     files,
-    ...(merging && {
+    ...(isMerge && {
       parentIds: [targetBranch.headCommitId, merging.theirs],
       mergeType: "merge" as const,
     }),

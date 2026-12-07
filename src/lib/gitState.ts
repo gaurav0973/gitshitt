@@ -63,9 +63,28 @@ export interface GitState {
   remote?: Remote; // The simulated "origin" repository
   tracking?: Record<string, string>; // Last seen origin/<branch> heads
   merge?: PendingMerge | null; // Set while a conflicted merge is unfinished
+  reflog?: ReflogEntry[]; // Where HEAD has been, newest first
+  stash?: StashEntry[]; // Newest first
+  lost?: Record<string, Commit>; // Commits no branch can reach any more
+}
+
+export interface ReflogEntry {
+  id: string; // Where HEAD ended up
+  action: string;
+}
+
+export interface StashEntry {
+  message: string;
+  base: Files; // Files of the commit it was made on
+  files: Files; // Tracked files as they were
+  untracked: Files;
 }
 
 export interface PendingMerge {
+  kind?: "merge" | "cherry-pick" | "revert" | "stash"; // Missing means merge
+  message?: string; // Default commit message
+  marked?: Files; // Conflicted files as first written, with markers
+  theirFiles?: Files; // Their side, when it is not a commit's snapshot
   theirs: string; // Commit being merged in
   label: string; // Branch name it came from
   conflicts: string[]; // Files not yet marked resolved

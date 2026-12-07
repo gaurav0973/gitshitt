@@ -3,10 +3,11 @@ import type { ParsedCommand } from "../gitParser";
 import type { GitState } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
 import { pruneUnreachable } from "./pruneUnreachable";
+import { resolveRef, restoreCommits } from "./refs";
 import type { ExecutionResult } from "./types";
 
 /**
- * Execute: git reset --hard|--soft HEAD~N
+ * Execute: git reset --hard|--soft <commit>
  */
 export function executeReset(
   command: ParsedCommand,
@@ -30,26 +31,7 @@ export function executeReset(
     };
   }
 
-  const match = /^HEAD(?:~(\d+))?$/.exec(target);
-  if (!match) {
-    return {
-      success: false,
-      message: "Only HEAD or HEAD~<n> targets are supported",
-    };
-  }
-
-  const steps = match[1] ? Number.parseInt(match[1], 10) : 0;
-  let nextHeadId: string | null = currentBranch.headCommitId;
-
-  for (let i = 0; i < steps; i += 1) {
-    // @ts-expect-error
-    const commit = nextHeadId ? state.commits.get(nextHeadId) : undefined;
-    if (!commit) {
-      nextHeadId = null;
-      break;
-    }
-    nextHeadId = commit.parentId ?? commit.parentIds?.[0] ?? null;
-  }
+  const nextHeadId = resolveRef(state, target);
 
   if (!nextHeadId) {
     return {
@@ -68,6 +50,8 @@ export function executeReset(
     };
   }
 
+  // The target may be a commit that only the reflog still knows about
+  restoreCommits(newState, nextHeadId);
   branchToMove.headCommitId = nextHeadId;
   newState.HEAD = nextHeadId;
 
@@ -77,7 +61,7 @@ export function executeReset(
 
     // Tracked files match the target; untracked files are left alone
     const tracked = state.index ?? {};
-    const targetFiles = treeOf(state, nextHeadId);
+    const targetFiles = treeOf(newState, nextHeadId);
     const untracked = Object.entries(state.workdir ?? {}).filter(
       ([path]) => !Object.hasOwn(tracked, path),
     );

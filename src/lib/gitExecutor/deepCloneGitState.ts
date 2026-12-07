@@ -23,5 +23,8 @@ export function deepCloneGitState(state: GitState): GitState {
     remote: state.remote,
     tracking: state.tracking,
     merge: state.merge,
+    reflog: state.reflog,
+    stash: state.stash,
+    lost: state.lost,
   };
 }
