@@ -16,7 +16,13 @@ export function StickerCard({
   iconClassName,
 }: StickerCardProps) {
   return (
-    <article className={cn("sticker-card", featured && "sticker-card-featured", className)}>
+    <article
+      className={cn(
+        "sticker-card",
+        featured && "sticker-card-featured",
+        className,
+      )}
+    >
       {icon && (
         <div className={cn("sticker-card-icon", iconClassName)}>{icon}</div>
       )}
@@ -38,7 +44,9 @@ export function FeatureCard({
 }) {
   return (
     <StickerCard icon={icon} iconClassName={iconClassName} className="pt-10">
-      <h3 className="font-heading text-lg font-bold text-foreground">{title}</h3>
+      <h3 className="font-heading text-lg font-bold text-foreground">
+        {title}
+      </h3>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
         {description}
       </p>

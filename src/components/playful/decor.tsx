@@ -39,7 +39,11 @@ export function DecorativeCircle({
   return (
     <div
       aria-hidden
-      className={cn("pointer-events-none absolute rounded-full", colorClass, className)}
+      className={cn(
+        "pointer-events-none absolute rounded-full",
+        colorClass,
+        className,
+      )}
       style={{ width: size, height: size }}
     />
   );
@@ -49,7 +53,10 @@ export function ConfettiDecor({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
-      className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
+      className={cn(
+        "pointer-events-none absolute inset-0 overflow-hidden",
+        className,
+      )}
     >
       <span className="confetti-triangle absolute right-[12%] top-[8%] bg-secondary" />
       <span className="confetti-square absolute bottom-[18%] left-[6%] bg-quaternary" />
@@ -61,7 +68,7 @@ export function ConfettiDecor({ className }: { className?: string }) {
 export function DashedConnector({ className }: { className?: string }) {
   return (
     <svg
-      aria-hidden
+      aria-hidden="true"
       className={cn("pointer-events-none absolute hidden lg:block", className)}
       width="100%"
       height="40"

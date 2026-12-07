@@ -64,7 +64,11 @@ function colorizeOutputLine(
   }
 
   if (text.startsWith("Merge ") || text.startsWith("Merged ")) {
-    return <span style={{ color: TERMINAL_COLORS.merge }}>{highlightQuoted(text)}</span>;
+    return (
+      <span style={{ color: TERMINAL_COLORS.merge }}>
+        {highlightQuoted(text)}
+      </span>
+    );
   }
 
   if (text.startsWith("Fast-forward merged ")) {
@@ -75,7 +79,9 @@ function colorizeOutputLine(
     );
   }
 
-  return <span style={{ color: TERMINAL_COLORS.body }}>{highlightQuoted(text)}</span>;
+  return (
+    <span style={{ color: TERMINAL_COLORS.body }}>{highlightQuoted(text)}</span>
+  );
 }
 
 function highlightQuoted(text: string): React.ReactNode {
@@ -84,11 +90,20 @@ function highlightQuoted(text: string): React.ReactNode {
 
   return parts.map((part, index) =>
     part.startsWith("'") && part.endsWith("'") ? (
-      <span key={`${part}-${index}`} style={{ color: TERMINAL_COLORS.branch }}>
+      <span
+        // biome-ignore lint/suspicious/noArrayIndexKey: output never reorders
+        key={`${part}-${index}`}
+        style={{ color: TERMINAL_COLORS.branch }}
+      >
         {part}
       </span>
     ) : (
-      <span key={`${part}-${index}`}>{part}</span>
+      <span
+        // biome-ignore lint/suspicious/noArrayIndexKey: output never reorders
+        key={`${part}-${index}`}
+      >
+        {part}
+      </span>
     ),
   );
 }
@@ -100,7 +115,12 @@ function renderOutputText(text: string, type: TerminalOutput["type"]) {
   }
 
   return lines.map((line, index) => (
-    <div key={`${line}-${index}`}>{colorizeOutputLine(line, type)}</div>
+    <div
+      // biome-ignore lint/suspicious/noArrayIndexKey: output never reorders
+      key={`${line}-${index}`}
+    >
+      {colorizeOutputLine(line, type)}
+    </div>
   ));
 }
 
@@ -139,7 +159,9 @@ export const TerminalComponent = React.forwardRef<
       setInput: (value: string) => setCurrentCommand(value),
       executeCurrentInput: () => {
         if (currentCommand.trim() && !isLoading) {
-          handleCommandSubmit(new Event("submit") as unknown as React.FormEvent);
+          handleCommandSubmit(
+            new Event("submit") as unknown as React.FormEvent,
+          );
         }
       },
     }));
@@ -221,12 +243,14 @@ export const TerminalComponent = React.forwardRef<
         <div className="terminal-sticker-body flex flex-col text-slate-200">
           <div className="flex-1 space-y-1.5 overflow-y-auto px-4 py-3">
             {helpText && history.length === 0 && (
-              <p className="text-sm leading-relaxed text-slate-300">{helpText}</p>
+              <p className="text-sm leading-relaxed text-slate-300">
+                {helpText}
+              </p>
             )}
             {history.map((item, index) => (
               <div
                 key={`${item.timestamp}-${index}`}
-                className="font-mono leading-relaxed"
+                className="whitespace-pre-wrap font-mono leading-relaxed"
                 style={{ fontSize }}
               >
                 {renderOutputText(item.text, item.type)}
@@ -239,7 +263,9 @@ export const TerminalComponent = React.forwardRef<
             onSubmit={handleCommandSubmit}
             className="flex items-center gap-2 border-t border-white/10 px-3 py-2.5"
           >
-            <span className="font-mono text-sm font-bold text-[#34D399]">$</span>
+            <span className="font-mono text-sm font-bold text-[#34D399]">
+              $
+            </span>
             <input
               ref={inputRef}
               type="text"

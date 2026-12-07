@@ -34,6 +34,7 @@ interface CreateProCheckoutParams {
   email: string;
   name: string | null;
   returnUrl: string;
+  country: string | null;
 }
 
 interface DodoCheckoutResponse {
@@ -47,6 +48,7 @@ export async function createProCheckout({
   email,
   name,
   returnUrl,
+  country,
 }: CreateProCheckoutParams): Promise<{
   checkoutUrl: string;
   sessionId: string;
@@ -68,8 +70,11 @@ export async function createProCheckout({
     },
     body: JSON.stringify({
       product_cart: [{ product_id: productId, quantity: 1 }],
-      billing_currency: "INR",
-      billing_address: { country: "IN" },
+      // UPI needs India + INR. Elsewhere Dodo picks the currency from the
+      // country (needs Adaptive Currency switched on in the dashboard).
+      ...(!country || country === "IN"
+        ? { billing_currency: "INR", billing_address: { country: "IN" } }
+        : { billing_address: { country } }),
       customer: {
         email,
         name: name ?? email.split("@")[0],

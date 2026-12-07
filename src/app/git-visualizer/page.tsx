@@ -7,10 +7,11 @@ import {
   type TerminalHandle,
   type TerminalOutput,
 } from "@/components/TerminalComponent";
+import { ConflictEditor } from "@/components/ConflictEditor";
 import { GitGraphComponent } from "@/components/GitGraphComponent";
 import { type GitState, createEmptyGitState } from "@/lib/gitState";
-import { parseGitCommand } from "@/lib/gitParser";
-import { executeCommand } from "@/lib/gitExecutor";
+import { writeFile } from "@/lib/gitConflicts";
+import { runCommand } from "@/lib/runCommand";
 import { DEMOS, type DemoType } from "@/lib/demoCommands";
 import { gitConfig } from "@/lib/gitGraphConfig";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,10 @@ import { VisualizerHeader } from "@/components/playful/nav";
 import { ConceptIntuitionFab } from "@/components/playful/concept-drawer";
 import { PillTab, SecondaryButton } from "@/components/playful/buttons";
 import { deepCloneGitState } from "@/lib/gitExecutor/deepCloneGitState";
-import { deserializeGitState, serializeGitState } from "@/lib/gitStateSerialize";
+import {
+  deserializeGitState,
+  serializeGitState,
+} from "@/lib/gitStateSerialize";
 import { useAppUser } from "@/hooks/useAppUser";
 import type { GitContext } from "@/lib/validators/chat";
 import { RotateCcw, Sliders, Save, FolderOpen } from "lucide-react";
@@ -213,28 +217,52 @@ export default function GitVisualizerPage() {
     terminalRef.current?.clearHistory?.();
   };
 
-  const checkQuests = useCallback((newState: GitState) => {
-    const currentDone = getCompletedQuestIds();
-    for (const quest of QUESTS) {
-      if (!currentDone.includes(quest.id)) {
-        if (quest.checkCompleted(newState)) {
-          const updated = saveCompletedQuestId(quest.id);
-          setCompletedQuestIds(updated);
-          setNewlyUnlockedQuest(quest);
-          playSuccess();
-          confetti({
-            particleCount: 65,
-            spread: 70,
-            origin: { y: 0.4 },
-          });
-          setTimeout(() => {
-            setNewlyUnlockedQuest(null);
-          }, 4500);
-          break;
+  const checkQuests = useCallback(
+    (newState: GitState, previousState: GitState) => {
+      const currentDone = getCompletedQuestIds();
+      for (const quest of QUESTS) {
+        if (!currentDone.includes(quest.id)) {
+          if (quest.checkCompleted(newState, previousState)) {
+            const updated = saveCompletedQuestId(quest.id);
+            setCompletedQuestIds(updated);
+            setNewlyUnlockedQuest(quest);
+            playSuccess();
+            confetti({
+              particleCount: 65,
+              spread: 70,
+              origin: { y: 0.4 },
+            });
+            setTimeout(() => {
+              setNewlyUnlockedQuest(null);
+            }, 4500);
+            break;
+          }
         }
       }
+    },
+    [],
+  );
+
+  const runFromEditor = (command: string) => {
+    const result = runCommand(command, gitState);
+    const timestamp = Date.now();
+    terminalRef.current?.addOutput({
+      type: "command",
+      text: `$ ${command}`,
+      timestamp,
+    });
+    terminalRef.current?.addOutput({
+      type: result.success ? "success" : "error",
+      text: result.message,
+      timestamp,
+    });
+    setLastCommand(command);
+    setLastOutput(result.message);
+    if (result.newState) {
+      setGitState(result.newState);
+      checkQuests(result.newState, gitState);
     }
-  }, []);
+  };
 
   const sliderSettings = [
     {
@@ -363,6 +391,7 @@ export default function GitVisualizerPage() {
     { key: "merge_flow", label: "Merge Flow" },
     { key: "merge_flow_6", label: "Merge Flow (6 Branches)" },
     { key: "merge_flow_7", label: "Merge Flow (Varied)" },
+    { key: "merge_conflict", label: "Merge Conflict" },
     { key: "sep-2", label: "", isSeparator: true },
     { key: "other-title", label: "Other Operations", isGroupTitle: true },
     { key: "branching_2", label: "Simple Branching" },
@@ -377,48 +406,7 @@ export default function GitVisualizerPage() {
 
     const isDemoPlayback = demoModeRef.current;
 
-    if (!isSignedIn && !isDemoPlayback) {
-      playBoing();
-      const message = "Sign in to run git commands and track your progress.";
-      setLastOutput(message);
-      return {
-        type: "error",
-        text: message,
-        timestamp: Date.now(),
-      };
-    }
-
-    if (user && !user.isPro && !isDemoPlayback) {
-      const { commandsUsedToday, commandDailyLimit } = user.limits;
-      if (commandsUsedToday >= commandDailyLimit) {
-        playBoing();
-        const message =
-          "Daily git command limit reached. Upgrade to Pro for unlimited commands.";
-        setLastOutput(message);
-        return {
-          type: "error",
-          text: message,
-          timestamp: Date.now(),
-        };
-      }
-    }
-
-    const parsed = parseGitCommand(trimmed);
-
-    if ("error" in parsed && parsed.error) {
-      playBoing();
-      setLastOutput(parsed.message);
-      return {
-        type: "error",
-        text: parsed.message,
-        timestamp: Date.now(),
-      };
-    }
-
-    // @ts-ignore
-    const result = executeCommand(parsed, gitState, {
-      allowFastForwardMerges: settings.ALLOW_FAST_FORWARD_MERGES,
-    });
+    const result = runCommand(trimmed, gitState);
 
     if (!result.success) {
       playBoing();
@@ -451,21 +439,16 @@ export default function GitVisualizerPage() {
     // Update git state if command succeeded
     if (result.newState) {
       setGitState(result.newState);
-      checkQuests(result.newState);
+      checkQuests(result.newState, gitState);
     }
 
     if (isSignedIn && !isDemoPlayback) {
       try {
-        const response = await fetch("/api/user/stats/event", {
+        await fetch("/api/user/stats/event", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ type: "command" }),
         });
-        if (response.status === 429) {
-          setSessionStatus(
-            "Daily git command limit reached. Upgrade to Pro for unlimited commands.",
-          );
-        }
         void refresh();
       } catch {
         // Non-blocking stats update
@@ -598,42 +581,18 @@ export default function GitVisualizerPage() {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
   }, [settings]);
 
-  const startDemo = async () => {
+  const startDemo = () => {
     playPop();
     const cmds = DEMOS[selectedDemo as DemoType] || [];
     if (!cmds || cmds.length === 0) return;
 
-    if (!isSignedIn) {
-      setSessionStatus("Sign in to play guided demos.");
-      return;
-    }
-
-    if (user && !user.isPro) {
-      const { demosUsedToday, demoDailyLimit } = user.limits;
-      if (demosUsedToday >= demoDailyLimit) {
-        setSessionStatus(
-          "Daily demo limit reached. Upgrade to Pro for unlimited demos.",
-        );
-        return;
-      }
-    }
-
-    try {
-      const response = await fetch("/api/user/stats/event", {
+    if (isSignedIn) {
+      // Non-blocking stats update
+      void fetch("/api/user/stats/event", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "demo" }),
-      });
-      if (response.status === 429) {
-        setSessionStatus(
-          "Daily demo limit reached. Upgrade to Pro for unlimited demos.",
-        );
-        return;
-      }
-      void refresh();
-    } catch {
-      setSessionStatus("Could not start demo. Try again.");
-      return;
+      }).catch(() => {});
     }
 
     setSessionStatus(null);
@@ -669,10 +628,6 @@ export default function GitVisualizerPage() {
       <VisualizerHeader
         isPro={user?.isPro ?? false}
         isSignedIn={Boolean(isSignedIn)}
-        commandsUsedToday={user?.limits.commandsUsedToday}
-        commandDailyLimit={user?.limits.commandDailyLimit}
-        demosUsedToday={user?.limits.demosUsedToday}
-        demoDailyLimit={user?.limits.demoDailyLimit}
         branchName={gitState.currentBranch}
         statusMessage={sessionStatus}
       >
@@ -762,7 +717,9 @@ export default function GitVisualizerPage() {
         <div
           className={cn(
             "grid min-h-0 flex-1 grid-rows-2 gap-2 pb-16 sm:pb-4",
-            isStacked ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2 lg:grid-rows-1",
+            isStacked
+              ? "grid-cols-1"
+              : "grid-cols-1 lg:grid-cols-2 lg:grid-rows-1",
           )}
         >
           <div className={cn("min-h-0", isStacked ? "h-1/2" : "h-full")}>
@@ -770,15 +727,22 @@ export default function GitVisualizerPage() {
               ref={terminalRef}
               onCommand={handleCommand}
               placeholder="git status"
-              helpText="Type real git commands. Watch the graph update on the right."
+              helpText='Type git commands and watch the graph. To make changes: echo "hi" > notes.txt, touch, rm, ls, cat. To practice pull: teammate "message".'
               fontSize={settings.TERMINAL_FONT_SIZE}
               refocusOnEnter={!settings.DEMO_STEP_ON_SPACE}
             />
           </div>
 
-          <div className={cn("graph-sticker min-h-0", isStacked ? "h-1/2" : "h-full")}>
+          <div
+            className={cn(
+              "graph-sticker min-h-0",
+              isStacked ? "h-1/2" : "h-full",
+            )}
+          >
             <div className="graph-sticker-header">
-              <span className="text-xs font-bold">Commit graph</span>
+              <span className="text-xs font-bold">
+                {gitState.merge ? "Merge in progress" : "Commit graph"}
+              </span>
               <div className="flex items-center gap-1">
                 <PillTab
                   active={graphLayout === "presentation"}
@@ -796,16 +760,29 @@ export default function GitVisualizerPage() {
                 </PillTab>
               </div>
             </div>
-            <div className="dot-grid min-h-0 flex-1">
-              <GitGraphComponent
-                gitState={gitState}
-                onCommitClick={setSelectedCommitId}
-                config={graphConfig}
-                demoProgress={demoProgress}
-                reserveRightColumn={true}
-                followMainHead={true}
-              />
-            </div>
+            {gitState.merge ? (
+              <div className="min-h-0 flex-1">
+                <ConflictEditor
+                  state={gitState}
+                  isPro={user?.isPro ?? false}
+                  onEdit={(path, content) =>
+                    setGitState(writeFile(gitState, path, content))
+                  }
+                  onRun={runFromEditor}
+                />
+              </div>
+            ) : (
+              <div className="dot-grid min-h-0 flex-1">
+                <GitGraphComponent
+                  gitState={gitState}
+                  onCommitClick={setSelectedCommitId}
+                  config={graphConfig}
+                  demoProgress={demoProgress}
+                  reserveRightColumn={true}
+                  followMainHead={true}
+                />
+              </div>
+            )}
             <div className="flex flex-wrap gap-3 border-t-2 border-border px-3 py-1.5 text-xs font-bold">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full bg-accent" /> main
@@ -845,7 +822,9 @@ export default function GitVisualizerPage() {
 
             <div className="flex-1 space-y-6 py-4">
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider">Presets</p>
+                <p className="text-xs font-bold uppercase tracking-wider">
+                  Presets
+                </p>
                 <div className="grid grid-cols-2 gap-2">
                   {SETTINGS_PRESETS.map((preset) => (
                     <SecondaryButton
@@ -896,7 +875,10 @@ export default function GitVisualizerPage() {
                 })}
               </div>
 
-              <SecondaryButton onClick={exportSettings} className="w-full text-xs">
+              <SecondaryButton
+                onClick={exportSettings}
+                className="w-full text-xs"
+              >
                 {exportStatus || "Copy settings JSON"}
               </SecondaryButton>
             </div>

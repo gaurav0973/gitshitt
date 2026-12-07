@@ -36,7 +36,10 @@ export function PrimaryLink({
   showArrow = true,
 }: ButtonBase & { href: string }) {
   return (
-    <Link href={href} className={cn("btn-primary", !showArrow && "pr-5", className)}>
+    <Link
+      href={href}
+      className={cn("btn-primary", !showArrow && "pr-5", className)}
+    >
       <span>{children}</span>
       {showArrow && (
         <span className="btn-primary-chip">

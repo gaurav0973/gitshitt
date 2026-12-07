@@ -1,5 +1,17 @@
-
-type DemoType = "merge" | "merge_2" | "merge_flow" | "merge_flow_6" | "merge_flow_7" | "branching_2" | "rebasing" | "tagging" | "resetting" | "fast_forward_merge" | "regular_merge" | "squash_merge";
+type DemoType =
+  | "merge"
+  | "merge_2"
+  | "merge_flow"
+  | "merge_flow_6"
+  | "merge_flow_7"
+  | "branching_2"
+  | "rebasing"
+  | "tagging"
+  | "resetting"
+  | "merge_conflict"
+  | "fast_forward_merge"
+  | "regular_merge"
+  | "squash_merge";
 
 const demoType = "merge" as DemoType;
 
@@ -13,7 +25,7 @@ const DEMOS = {
     "git checkout main",
     // "git merge feature-1",
   ],
-    fast_forward_merge: [
+  fast_forward_merge: [
     "git commit -m 'Initial commit'",
     "git branch feature",
     "git checkout feature",
@@ -75,7 +87,7 @@ const DEMOS = {
     "git checkout main",
     "git merge feature-5",
   ],
-    merge_flow: [
+  merge_flow: [
     "git commit -m 'Initial commit'",
 
     "git branch feature-1",
@@ -91,7 +103,6 @@ const DEMOS = {
     "git branch feature-3",
     "git commit -m 'Add feature' -b feature-3",
     "git commit -m 'Add feature' -b feature-3",
-
 
     "git branch feature-4",
     "git commit -m 'Add feature' -b feature-4",
@@ -121,7 +132,6 @@ const DEMOS = {
     "git checkout main",
     "git merge feature-7",
     "git merge feature-8",
-
   ],
   merge_flow_6: [
     "git commit -m 'Initial commit'",
@@ -190,7 +200,7 @@ const DEMOS = {
     "git commit -m 'Add feature' -b feature-l",
     "git merge feature-l",
   ],
-    merge_flow_7: [
+  merge_flow_7: [
     "git commit -m 'Initial commit'",
 
     // Set 1
@@ -258,7 +268,7 @@ const DEMOS = {
     "git commit -m 'Add feature' -b feature-12",
     "git merge feature-11",
     "git merge feature-12",
-    ],
+  ],
 
   branching_2: [
     "git commit -m 'Initial commit'",
@@ -269,6 +279,18 @@ const DEMOS = {
     "git checkout main",
     "git merge feature/login",
     "git branch -d feature/login",
+  ],
+  merge_conflict: [
+    "echo 'color: blue' > style.txt",
+    "git add .",
+    "git commit -m 'Add style'",
+    "git checkout -b feature",
+    "echo 'color: green' > style.txt",
+    "git commit -am 'Use green'",
+    "git checkout main",
+    "echo 'color: red' > style.txt",
+    "git commit -am 'Use red'",
+    "git merge feature",
   ],
   rebasing: [
     "git commit -m 'Initial commit'",
@@ -289,7 +311,7 @@ const DEMOS = {
     "git commit -m 'Second commit'",
     "git tag v1.1",
     "git branch develop",
-    ],
+  ],
   resetting: [
     "git commit -m 'Initial commit'",
     "git commit -m 'Second commit'",
@@ -298,9 +320,7 @@ const DEMOS = {
     "git reset --hard HEAD~1",
     "git log --oneline",
   ],
-
-}
-
+};
 
 export const DEMO_COMMANDS: string[] = DEMOS?.[demoType] || [];
 export { DEMOS };

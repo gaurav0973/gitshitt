@@ -17,17 +17,26 @@ import {
 import { PaymentCheckoutButton } from "@/components/PaymentCheckoutButton";
 
 const PRO_FEATURES = [
-  "Every Git command, no limits",
+  "Everything in Free",
+  "Visual merge conflict editor",
   "Save & resume your sessions",
-  "Presentation & recording presets",
+  "100 AI tutor messages a day",
   "Priority feature requests",
 ];
 
 export default function PaymentPage() {
   return (
     <DotGrid className="relative min-h-screen overflow-hidden px-4 py-10 md:px-6">
-      <DecorativeCircle color="quaternary" className="-left-16 top-10" size={220} />
-      <DecorativeCircle color="secondary" className="-right-12 bottom-10" size={260} />
+      <DecorativeCircle
+        color="quaternary"
+        className="-left-16 top-10"
+        size={220}
+      />
+      <DecorativeCircle
+        color="secondary"
+        className="-right-12 bottom-10"
+        size={260}
+      />
       <ConfettiDecor />
 
       <div className="relative z-10 mx-auto max-w-lg">
@@ -36,18 +45,20 @@ export default function PaymentPage() {
         <div className="mt-8 text-center">
           <Eyebrow className="mx-auto">One-time unlock</Eyebrow>
           <h1 className="mt-4 font-heading text-3xl font-extrabold sm:text-4xl">
-            Unlock the full playground
+            Get gitshitt Pro
           </h1>
           <p className="mt-3 text-muted-foreground">
-            One payment, no subscription. Pay once and keep every feature for
-            good.
+            One payment, no subscription. Pay once and keep Pro for good.
           </p>
         </div>
 
         <StickerCard featured className="relative mx-auto mt-10 max-w-md p-6">
           <BadgeStar>ONE-TIME</BadgeStar>
           <p className="font-heading text-4xl font-extrabold">
-            ₹149 <span className="text-lg font-bold text-muted-foreground">/ forever</span>
+            ₹149{" "}
+            <span className="text-lg font-bold text-muted-foreground">
+              / forever
+            </span>
           </p>
 
           <ul className="mt-6 space-y-3">
@@ -66,6 +77,10 @@ export default function PaymentPage() {
           <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
             <LockIcon />
             Powered by Dodo Payments · secure checkout
+          </p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            Outside India, checkout may show your local currency plus a
+            conversion fee.
           </p>
         </StickerCard>
 

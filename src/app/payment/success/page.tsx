@@ -49,7 +49,7 @@ export default function PaymentSuccessPage() {
           </h1>
           <p className="mt-3 text-muted-foreground">
             {isPro
-              ? "Your Pro unlock is active. Save sessions, chat more, and practice without limits."
+              ? "Your Pro unlock is active. Save your sessions and ask the AI tutor more."
               : polling
                 ? "We're confirming your payment. This usually takes a few seconds."
                 : "Payment is still processing. Refresh your profile in a moment."}
@@ -60,7 +60,10 @@ export default function PaymentSuccessPage() {
           {loading && !user ? (
             <p className="text-sm text-muted-foreground">Loading account…</p>
           ) : isPro ? (
-            <PrimaryLink href="/profile?upgraded=1" className="w-full justify-center">
+            <PrimaryLink
+              href="/profile?upgraded=1"
+              className="w-full justify-center"
+            >
               Go to profile
             </PrimaryLink>
           ) : (

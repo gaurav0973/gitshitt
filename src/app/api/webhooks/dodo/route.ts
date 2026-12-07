@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { payments, users } from "@/db/schema";
@@ -11,6 +11,7 @@ interface DodoWebhookEvent {
     payment_id?: string;
     total_amount?: number;
     currency?: string;
+    is_partial?: boolean;
     metadata?: {
       userId?: string;
     };
@@ -51,6 +52,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
+  if (
+    event.type === "refund.succeeded" ||
+    event.type === "dispute.lost" ||
+    event.type === "dispute.accepted"
+  ) {
+    // A partial refund keeps Pro. Revoke only when Dodo says it is a full one.
+    if (event.type === "refund.succeeded" && event.data?.is_partial !== false) {
+      console.warn(
+        "Dodo refund not marked as full, Pro kept",
+        event.data?.payment_id,
+      );
+      return NextResponse.json({ received: true, ignored: true });
+    }
+    return revokePro(event.data?.payment_id);
+  }
+
   if (event.type !== "payment.succeeded" && event.type !== "payment.failed") {
     return NextResponse.json({ received: true });
   }
@@ -84,6 +101,7 @@ export async function POST(request: Request) {
         .onConflictDoUpdate({
           target: payments.dodoPaymentId,
           set: { status: "succeeded", amountPaise: paymentRow.amountPaise },
+          setWhere: ne(payments.status, "refunded"),
         }),
       db
         .update(users)
@@ -92,7 +110,13 @@ export async function POST(request: Request) {
           proGrantedAt: sql`coalesce(${users.proGrantedAt}, now())`,
           updatedAt: new Date(),
         })
-        .where(eq(users.id, userId)),
+        // A late retry must not give Pro back after a refund
+        .where(
+          and(
+            eq(users.id, userId),
+            sql`exists (select 1 from ${payments} where ${payments.dodoPaymentId} = ${paymentId} and ${payments.status} = 'succeeded')`,
+          ),
+        ),
     ]);
   } else {
     // Never downgrade a payment that already succeeded.
@@ -101,6 +125,44 @@ export async function POST(request: Request) {
       .values({ ...paymentRow, status: "failed" })
       .onConflictDoNothing({ target: payments.dodoPaymentId });
   }
+
+  return NextResponse.json({ received: true });
+}
+
+// Refund and dispute events are matched on payment_id, not on our metadata.
+async function revokePro(paymentId: string | undefined) {
+  if (!paymentId) {
+    console.error("Dodo refund or dispute webhook missing payment_id");
+    return NextResponse.json({ received: true, ignored: true });
+  }
+
+  const [payment] = await db
+    .select({ userId: payments.userId })
+    .from(payments)
+    .where(eq(payments.dodoPaymentId, paymentId))
+    .limit(1);
+
+  // The success event may not have arrived yet, so ask Dodo to retry
+  if (!payment) {
+    return NextResponse.json({ error: "Unknown payment" }, { status: 409 });
+  }
+
+  await db.batch([
+    db
+      .update(payments)
+      .set({ status: "refunded" })
+      .where(eq(payments.dodoPaymentId, paymentId)),
+    db
+      .update(users)
+      .set({ isPro: false, proGrantedAt: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(users.id, payment.userId),
+          // Another successful payment still counts
+          sql`not exists (select 1 from ${payments} where ${payments.userId} = ${payment.userId} and ${payments.status} = 'succeeded')`,
+        ),
+      ),
+  ]);
 
   return NextResponse.json({ received: true });
 }

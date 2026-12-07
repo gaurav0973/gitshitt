@@ -1,3 +1,4 @@
+import { moveFiles, treeOf } from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
 import type { Branch, GitState } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
@@ -44,6 +45,15 @@ export function executeCheckout(
   // Update current branch
   const targetBranch = newState.branches.get(branchName);
   if (targetBranch) {
+    const moved = moveFiles(
+      state,
+      treeOf(state, state.HEAD),
+      treeOf(state, targetBranch.headCommitId),
+    );
+    if ("error" in moved) {
+      return { success: false, message: moved.error };
+    }
+    Object.assign(newState, moved);
     newState.currentBranch = branchName;
     newState.HEAD = targetBranch.headCommitId;
 

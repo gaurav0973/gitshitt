@@ -17,5 +17,11 @@ export function deepCloneGitState(state: GitState): GitState {
     ),
     currentBranch: state.currentBranch,
     HEAD: state.HEAD,
+    pendingSquash: state.pendingSquash ?? null,
+    index: state.index,
+    workdir: state.workdir,
+    remote: state.remote,
+    tracking: state.tracking,
+    merge: state.merge,
   };
 }

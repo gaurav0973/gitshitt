@@ -1,14 +1,14 @@
-import { CommandResult } from "../types";
+import type { CommandResult } from "../types";
 
 /**
  * Parses 'pull' command
  * Formats: git pull origin main
  */
 export function parsePull(parts: string[], rawInput: string): CommandResult {
-  if (parts.length < 3) {
+  if (parts.length > 3 || parts.slice(1).some((p) => p.startsWith("-"))) {
     return {
       error: true,
-      message: "Pull requires a remote and branch (e.g. git pull origin main)",
+      message: "Use git pull, or git pull origin <branch>",
       rawInput,
     };
   }

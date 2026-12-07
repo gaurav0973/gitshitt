@@ -1,3 +1,4 @@
+import { treeOf } from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
 import {
   generateCommitId,
@@ -6,6 +7,7 @@ import {
   type GitState,
 } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
+import { pruneUnreachable } from "./pruneUnreachable";
 import type { ExecutionResult } from "./types";
 
 /**
@@ -102,19 +104,16 @@ export function executeSquash(
     timestamp: Date.now(),
     branch: state.currentBranch,
     mergeType: "squash",
+    files: treeOf(state, currentBranch.headCommitId),
   };
 
   newState.commits.set(squashedCommitId, squashedCommit);
 
-  // Remove the original unique commits from map (optional, but keeps graph clean)
-  // This ensures they don't appear in visualization
-  for (const commit of uniqueCommits) {
-    newState.commits.delete(commit.id);
-  }
-
   // Update current branch to point to squashed commit
   currentBranch.headCommitId = squashedCommitId;
   newState.HEAD = squashedCommitId;
+  // Keeps originals that another branch or tag still points at
+  pruneUnreachable(newState);
 
   return {
     success: true,

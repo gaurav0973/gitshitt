@@ -1,6 +1,16 @@
+import {
+  changesBetween,
+  conflictMessage,
+  mergeTrees,
+  moveFiles,
+  treeOf,
+} from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
-import { getCommitsForBranch, type Commit, type GitState } from "../gitState";
+import { type Commit, type GitState, generateCommitId } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
+import { isAncestor } from "./isAncestor";
+import { pruneUnreachable } from "./pruneUnreachable";
+import { reachableFrom } from "./reachableFrom";
 import type { ExecutionResult } from "./types";
 
 /**
@@ -45,33 +55,24 @@ export function executeRebase(
     };
   }
 
-  // Get all commits in target branch
-  const targetBranchCommits = getCommitsForBranch(state, targetBranchName);
-  const targetBranchCommitIds = new Set(targetBranchCommits.map((c) => c.id));
+  const headId = currentBranch.headCommitId;
+  const ontoId = targetBranch.headCommitId;
 
-  // Walk current branch back to the merge base and collect unique commits
-  const uniqueCommits: Commit[] = [];
-  let baseCommitId: string | null = null;
-  let cursorId: string | null = currentBranch.headCommitId;
-
-  while (cursorId) {
-    const commit = state.commits.get(cursorId);
-    if (!commit) break;
-
-    if (targetBranchCommitIds.has(commit.id)) {
-      baseCommitId = commit.id;
-      break;
-    }
-
-    uniqueCommits.push(commit);
-    cursorId = commit.parentId;
+  const index = state.index ?? {};
+  const headFiles = treeOf(state, headId);
+  const dirty =
+    changesBetween(headFiles, index).length > 0 ||
+    changesBetween(index, state.workdir ?? {}).some(
+      (change) => change.kind !== "new file",
+    );
+  if (dirty) {
+    return {
+      success: false,
+      message: "error: cannot rebase: you have uncommitted changes.",
+    };
   }
 
-  void baseCommitId;
-
-  uniqueCommits.reverse();
-
-  if (uniqueCommits.length === 0) {
+  if (!ontoId || (headId && isAncestor(ontoId, headId, state))) {
     return {
       success: true,
       message: `'${state.currentBranch}' is already up to date with '${targetBranchName}'`,
@@ -79,22 +80,69 @@ export function executeRebase(
     };
   }
 
-  // Rewrite parent references of unique commits to be on top of target branch
-  let newParentId = targetBranch.headCommitId;
-
-  for (const commit of uniqueCommits) {
-    const updatedCommit = newState.commits.get(commit.id);
-    if (updatedCommit) {
-      updatedCommit.parentId = newParentId;
-      updatedCommit.branch = state.currentBranch;
-      updatedCommit.mergeType = "rebase";
-      newParentId = commit.id;
+  if (!headId || isAncestor(headId, ontoId, state)) {
+    const moved = moveFiles(state, headFiles, treeOf(state, ontoId));
+    if ("error" in moved) {
+      return { success: false, message: moved.error };
     }
+    Object.assign(newState, moved);
+    currentBranch.headCommitId = ontoId;
+    newState.HEAD = ontoId;
+    return {
+      success: true,
+      message: `Fast-forwarded '${state.currentBranch}' to '${targetBranchName}'`,
+      newState,
+    };
   }
 
-  // Update current branch to point to the last rebased commit
-  currentBranch.headCommitId = uniqueCommits[uniqueCommits.length - 1].id;
-  newState.HEAD = uniqueCommits[uniqueCommits.length - 1].id;
+  // Replay our own commits on top of the target. Like real git, each one
+  // becomes a new commit and merge commits are left out.
+  const upstream = reachableFrom([ontoId], state);
+  const toReplay = Array.from(reachableFrom([headId], state))
+    .filter((id) => !upstream.has(id))
+    .map((id) => state.commits.get(id))
+    .filter((commit): commit is Commit => !!commit && !commit.parentIds);
+
+  let newParentId = ontoId;
+  const now = Date.now();
+  let files = treeOf(state, ontoId);
+
+  for (const [position, commit] of toReplay.entries()) {
+    const replayed = mergeTrees(
+      treeOf(state, commit.parentId ?? ""),
+      files,
+      commit.files ?? {},
+    );
+    if (replayed.conflicts.length > 0) {
+      return {
+        success: false,
+        message: conflictMessage(replayed.conflicts, "rebase"),
+      };
+    }
+    files = replayed.files;
+
+    const id = generateCommitId();
+    newState.commits.set(id, {
+      ...commit,
+      id,
+      parentId: newParentId,
+      branch: state.currentBranch,
+      timestamp: now + position,
+      files,
+      mergeType: "rebase",
+    });
+    newParentId = id;
+  }
+
+  const moved = moveFiles(state, headFiles, files);
+  if ("error" in moved) {
+    return { success: false, message: moved.error };
+  }
+  Object.assign(newState, moved);
+
+  currentBranch.headCommitId = newParentId;
+  newState.HEAD = newParentId;
+  pruneUnreachable(newState);
 
   return {
     success: true,

@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const user = await requireProUser();
     const body = await request.json();
 
-    let parsed;
+    let parsed: ReturnType<typeof parseSaveSessionBody>;
     try {
       parsed = parseSaveSessionBody(body);
     } catch (error) {

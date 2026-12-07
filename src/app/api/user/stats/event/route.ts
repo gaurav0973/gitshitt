@@ -13,13 +13,10 @@ export async function POST(request: Request) {
       body.type !== "session" &&
       body.type !== "demo"
     ) {
-      throw new ApiError(
-        400,
-        'type must be "command", "session", or "demo"',
-      );
+      throw new ApiError(400, 'type must be "command", "session", or "demo"');
     }
 
-    await recordStatsEvent(user.id, body.type, user.isPro);
+    await recordStatsEvent(user.id, body.type);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

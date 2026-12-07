@@ -41,7 +41,10 @@ export function parseChatRequestBody(body: unknown): ChatRequestBody {
     message: message.trim(),
   };
 
-  if (typeof data.conversationId === "string" && data.conversationId.length > 0) {
+  if (
+    typeof data.conversationId === "string" &&
+    data.conversationId.length > 0
+  ) {
     result.conversationId = data.conversationId;
   }
 
@@ -50,8 +53,7 @@ export function parseChatRequestBody(body: unknown): ChatRequestBody {
     result.gitContext = {
       currentBranch:
         typeof ctx.currentBranch === "string" ? ctx.currentBranch : "main",
-      commitCount:
-        typeof ctx.commitCount === "number" ? ctx.commitCount : 0,
+      commitCount: typeof ctx.commitCount === "number" ? ctx.commitCount : 0,
       lastCommand:
         typeof ctx.lastCommand === "string" ? ctx.lastCommand : undefined,
       lastOutput:

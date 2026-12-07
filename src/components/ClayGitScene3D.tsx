@@ -41,7 +41,10 @@ const NOTE_BG_HEX: Record<number, string> = {
   [CLAY_COLORS.blue]: "#B8CBD0",
 };
 
-function createClayNoteTexture(message: string, accentColor: number): THREE.CanvasTexture {
+function createClayNoteTexture(
+  message: string,
+  accentColor: number,
+): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const width = 512;
@@ -141,28 +144,31 @@ export function ClayGitScene3D({
   const hoveredMeshRef = useRef<THREE.Mesh | null>(null);
 
   // Spawn particle splash
-  const spawnParticles = useCallback((pos: THREE.Vector3, color: THREE.Color) => {
-    if (!particlesGroupRef.current) return;
-    const count = 12;
-    const geom = new THREE.SphereGeometry(0.08, 8, 8);
-    const mat = new THREE.MeshStandardMaterial({
-      color: color,
-      roughness: 0.4,
-      metalness: 0.1,
-    });
+  const spawnParticles = useCallback(
+    (pos: THREE.Vector3, color: THREE.Color) => {
+      if (!particlesGroupRef.current) return;
+      const count = 12;
+      const geom = new THREE.SphereGeometry(0.08, 8, 8);
+      const mat = new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: 0.4,
+        metalness: 0.1,
+      });
 
-    for (let i = 0; i < count; i++) {
-      const p = new THREE.Mesh(geom, mat);
-      p.position.copy(pos);
-      const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 2.2,
-        Math.random() * 2.5 + 0.5,
-        (Math.random() - 0.5) * 2.2
-      );
-      p.userData = { vel, life: 1.0 };
-      particlesGroupRef.current.add(p);
-    }
-  }, []);
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geom, mat);
+        p.position.copy(pos);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 2.2,
+          Math.random() * 2.5 + 0.5,
+          (Math.random() - 0.5) * 2.2,
+        );
+        p.userData = { vel, life: 1.0 };
+        particlesGroupRef.current.add(p);
+      }
+    },
+    [],
+  );
 
   // Initialize Three.js scene
   useEffect(() => {
@@ -229,7 +235,7 @@ export function ClayGitScene3D({
 
     // Animation Loop
     let animationFrameId: number;
-    let clock = new THREE.Clock();
+    const clock = new THREE.Clock();
 
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
@@ -256,12 +262,19 @@ export function ClayGitScene3D({
         // Hover scale spring
         const isHovered = hoveredMeshRef.current === node.mesh;
         const targetScale = isHovered ? 1.25 : 1.0;
-        node.mesh.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.15);
+        node.mesh.scale.lerp(
+          new THREE.Vector3(targetScale, targetScale, targetScale),
+          0.15,
+        );
       });
 
       // Update particles
       if (particlesGroupRef.current) {
-        for (let i = particlesGroupRef.current.children.length - 1; i >= 0; i--) {
+        for (
+          let i = particlesGroupRef.current.children.length - 1;
+          i >= 0;
+          i--
+        ) {
           const p = particlesGroupRef.current.children[i] as THREE.Mesh;
           const vel = p.userData.vel as THREE.Vector3;
           p.position.addScaledVector(vel, delta);
@@ -277,9 +290,12 @@ export function ClayGitScene3D({
 
       // Raycast hover when camera and scene are ready
       if (cameraRef.current && nodesGroupRef.current && interactive) {
-        raycasterRef.current.setFromCamera(mousePosRef.current, cameraRef.current);
+        raycasterRef.current.setFromCamera(
+          mousePosRef.current,
+          cameraRef.current,
+        );
         const intersects = raycasterRef.current.intersectObjects(
-          nodesGroupRef.current.children
+          nodesGroupRef.current.children,
         );
         if (intersects.length > 0) {
           const hitMesh = intersects[0].object as THREE.Mesh;
@@ -326,7 +342,10 @@ export function ClayGitScene3D({
         targetRotationRef.current.y += deltaX * 0.008;
         targetRotationRef.current.x += deltaY * 0.008;
         // Clamp vertical angle
-        targetRotationRef.current.x = Math.max(-0.6, Math.min(0.6, targetRotationRef.current.x));
+        targetRotationRef.current.x = Math.max(
+          -0.6,
+          Math.min(0.6, targetRotationRef.current.x),
+        );
         previousMousePositionRef.current = { x: e.clientX, y: e.clientY };
       }
     };
@@ -340,11 +359,11 @@ export function ClayGitScene3D({
       const rect = container.getBoundingClientRect();
       const clickCoord = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
       );
       raycasterRef.current.setFromCamera(clickCoord, cameraRef.current);
       const intersects = raycasterRef.current.intersectObjects(
-        nodesGroupRef.current.children
+        nodesGroupRef.current.children,
       );
 
       if (intersects.length > 0) {
@@ -382,7 +401,7 @@ export function ClayGitScene3D({
         if (obj instanceof THREE.Mesh) {
           obj.geometry.dispose();
           if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose());
+            for (const m of obj.material) m.dispose();
           } else {
             obj.material.dispose();
           }
@@ -427,7 +446,7 @@ export function ClayGitScene3D({
     if (gitState && gitState.commits.size > 0) {
       // Build real graph layout
       const sortedCommits = Array.from(gitState.commits.values()).sort(
-        (a, b) => a.timestamp - b.timestamp
+        (a, b) => a.timestamp - b.timestamp,
       );
 
       const branchLaneMap: Record<string, number> = { main: 0 };
@@ -598,7 +617,7 @@ export function ClayGitScene3D({
         const mid = new THREE.Vector3()
           .addVectors(start, end)
           .multiplyScalar(0.5);
-        
+
         // Add pleasant arc
         if (start.y !== end.y) {
           mid.y = Math.max(start.y, end.y) + 0.2;
@@ -625,7 +644,9 @@ export function ClayGitScene3D({
   };
 
   return (
-    <div className={`relative overflow-hidden rounded-clay-lg shadow-clay-inset bg-clay-bg-alt/60 select-none ${className}`}>
+    <div
+      className={`relative overflow-hidden rounded-clay-lg shadow-clay-inset bg-clay-bg-alt/60 select-none ${className}`}
+    >
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Scene controls */}
@@ -643,6 +664,7 @@ export function ClayGitScene3D({
 
           <div className="pointer-events-auto flex items-center gap-2">
             <button
+              type="button"
               onClick={handleResetCamera}
               className="clay-btn-pill bg-clay-surface text-xs text-clay-text shadow-clay-raised hover:bg-clay-bg"
               title="Reset 3D view"
@@ -671,6 +693,7 @@ export function ClayGitScene3D({
               </p>
             </div>
             <button
+              type="button"
               onClick={() => setSelectedNode(null)}
               className="clay-icon-well size-7 bg-clay-bg-alt text-clay-text hover:bg-clay-peach text-xs font-bold"
             >

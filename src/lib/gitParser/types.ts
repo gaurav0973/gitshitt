@@ -12,6 +12,7 @@ export type GitCommandType =
   | "checkout"
   | "switch"
   | "merge"
+  | "merge-abort"
   | "rebase"
   | "squash"
   | "reset"
@@ -29,6 +30,7 @@ export interface ParsedCommand {
   resetMode?: "--hard" | "--soft";
   resetTarget?: string;
   force?: boolean;
+  all?: boolean;
   createBranch?: boolean;
   squash?: boolean;
   paths?: string[];

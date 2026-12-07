@@ -1,6 +1,8 @@
+import { treeOf } from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
 import type { GitState } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
+import { pruneUnreachable } from "./pruneUnreachable";
 import type { ExecutionResult } from "./types";
 
 /**
@@ -40,7 +42,7 @@ export function executeReset(
   let nextHeadId: string | null = currentBranch.headCommitId;
 
   for (let i = 0; i < steps; i += 1) {
-    // @ts-ignore
+    // @ts-expect-error
     const commit = nextHeadId ? state.commits.get(nextHeadId) : undefined;
     if (!commit) {
       nextHeadId = null;
@@ -70,43 +72,18 @@ export function executeReset(
   newState.HEAD = nextHeadId;
 
   if (mode === "--hard") {
-    const reachable = new Set<string>();
-    const stack: string[] = [];
+    newState.pendingSquash = null;
+    newState.merge = null;
 
-    for (const branch of newState.branches.values()) {
-      if (branch.headCommitId) stack.push(branch.headCommitId);
-    }
-    for (const tag of newState.tags.values()) {
-      if (tag.commitId) stack.push(tag.commitId);
-    }
-
-    while (stack.length > 0) {
-      const commitId = stack.pop();
-      if (!commitId || reachable.has(commitId)) continue;
-      const commit = newState.commits.get(commitId);
-      if (!commit) continue;
-
-      reachable.add(commitId);
-      const parentIds =
-        commit.parentIds && commit.parentIds.length > 0
-          ? commit.parentIds
-          : commit.parentId
-            ? [commit.parentId]
-            : [];
-      for (const parentId of parentIds) {
-        stack.push(parentId);
-      }
-    }
-
-    newState.commits = new Map(
-      Array.from(newState.commits.entries()).filter(([id]) => reachable.has(id)),
+    // Tracked files match the target; untracked files are left alone
+    const tracked = state.index ?? {};
+    const targetFiles = treeOf(state, nextHeadId);
+    const untracked = Object.entries(state.workdir ?? {}).filter(
+      ([path]) => !Object.hasOwn(tracked, path),
     );
-
-    newState.tags = new Map(
-      Array.from(newState.tags.entries()).filter(([, tag]) =>
-        newState.commits.has(tag.commitId),
-      ),
-    );
+    newState.index = targetFiles;
+    newState.workdir = { ...Object.fromEntries(untracked), ...targetFiles };
+    pruneUnreachable(newState);
   }
 
   return {

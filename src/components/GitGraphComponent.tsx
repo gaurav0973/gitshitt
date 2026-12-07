@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import type React from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  GitState,
+  type GitState,
   buildCommitGraph,
   isCommitBranchHead,
   getCommitTags,
@@ -620,7 +621,9 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
       >
         {nodes.length === 0 ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-            <p className="text-base font-bold text-foreground">No commits yet</p>
+            <p className="text-base font-bold text-foreground">
+              No commits yet
+            </p>
             <p className="text-sm">Run your first git commit in the terminal</p>
           </div>
         ) : (

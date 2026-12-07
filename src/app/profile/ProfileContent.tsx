@@ -18,10 +18,22 @@ import {
 import { useAppUser } from "@/hooks/useAppUser";
 
 const BADGES = [
-  { label: "First merge", icon: <GitBranchIcon />, color: "bg-accent text-white" },
-  { label: "Rebase master", icon: <ResetIcon />, color: "bg-secondary text-white" },
+  {
+    label: "First merge",
+    icon: <GitBranchIcon />,
+    color: "bg-accent text-white",
+  },
+  {
+    label: "Rebase master",
+    icon: <ResetIcon />,
+    color: "bg-secondary text-white",
+  },
   { label: "Tag it", icon: <TagIcon />, color: "bg-tertiary text-foreground" },
-  { label: "Reset hero", icon: <SparkleIcon />, color: "bg-quaternary text-white" },
+  {
+    label: "Reset hero",
+    icon: <SparkleIcon />,
+    color: "bg-quaternary text-white",
+  },
 ];
 
 interface SavedSessionSummary {
@@ -78,8 +90,13 @@ export function ProfileContent() {
         <ProfileHeader />
         <main className="mx-auto max-w-6xl px-4 py-8 md:px-6">
           <StickerCard className="p-6 text-center">
-            <p className="font-heading text-xl font-extrabold">Sign in to view your profile</p>
-            <PrimaryLink href="/sign-in" className="mt-5 inline-flex justify-center">
+            <p className="font-heading text-xl font-extrabold">
+              Sign in to view your profile
+            </p>
+            <PrimaryLink
+              href="/sign-in"
+              className="mt-5 inline-flex justify-center"
+            >
               Log in
             </PrimaryLink>
           </StickerCard>
@@ -145,7 +162,9 @@ export function ProfileContent() {
 
         <div className="space-y-6">
           <section>
-            <h2 className="mb-4 font-heading text-xl font-extrabold">Your progress</h2>
+            <h2 className="mb-4 font-heading text-xl font-extrabold">
+              Your progress
+            </h2>
             <div className="grid gap-4 sm:grid-cols-3">
               {stats.map((stat) => (
                 <StickerCard
@@ -154,19 +173,30 @@ export function ProfileContent() {
                   iconClassName={stat.iconClass}
                   className="pt-10"
                 >
-                  <p className="font-heading text-3xl font-extrabold">{stat.value}</p>
-                  <p className="text-sm font-bold text-foreground">{stat.title}</p>
-                  <p className="text-xs text-muted-foreground">{stat.subtitle}</p>
+                  <p className="font-heading text-3xl font-extrabold">
+                    {stat.value}
+                  </p>
+                  <p className="text-sm font-bold text-foreground">
+                    {stat.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {stat.subtitle}
+                  </p>
                 </StickerCard>
               ))}
             </div>
           </section>
 
           <section>
-            <h2 className="mb-4 font-heading text-xl font-extrabold">Badges earned</h2>
+            <h2 className="mb-4 font-heading text-xl font-extrabold">
+              Badges earned
+            </h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {BADGES.map((badge) => (
-                <div key={badge.label} className="flex flex-col items-center gap-2 text-center">
+                <div
+                  key={badge.label}
+                  className="flex flex-col items-center gap-2 text-center"
+                >
                   <span
                     className={`flex size-16 items-center justify-center rounded-full border-2 border-foreground ${badge.color}`}
                   >
@@ -179,7 +209,9 @@ export function ProfileContent() {
           </section>
 
           <section>
-            <h2 className="mb-4 font-heading text-xl font-extrabold">Saved sessions</h2>
+            <h2 className="mb-4 font-heading text-xl font-extrabold">
+              Saved sessions
+            </h2>
             <div className="relative overflow-hidden rounded-2xl border-2 border-foreground bg-card">
               {user.isPro ? (
                 <div className="divide-y-2 divide-border">
@@ -192,7 +224,8 @@ export function ProfileContent() {
                       <div key={session.id} className="px-4 py-3 text-sm">
                         <p className="font-bold">{session.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          Updated {new Date(session.updatedAt).toLocaleDateString()}
+                          Updated{" "}
+                          {new Date(session.updatedAt).toLocaleDateString()}
                         </p>
                       </div>
                     ))
@@ -201,16 +234,18 @@ export function ProfileContent() {
               ) : (
                 <>
                   <div className="space-y-0 divide-y-2 divide-border">
-                    {["Feature branch walkthrough", "Merge conflict practice", "Rebase drill"].map(
-                      (session) => (
-                        <div
-                          key={session}
-                          className="px-4 py-3 text-sm text-muted-foreground/70"
-                        >
-                          {session}
-                        </div>
-                      ),
-                    )}
+                    {[
+                      "Feature branch walkthrough",
+                      "Merge conflict practice",
+                      "Rebase drill",
+                    ].map((session) => (
+                      <div
+                        key={session}
+                        className="px-4 py-3 text-sm text-muted-foreground/70"
+                      >
+                        {session}
+                      </div>
+                    ))}
                   </div>
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/75 backdrop-blur-[1px]">
                     <LockIcon className="text-foreground" size={22} />
@@ -225,19 +260,13 @@ export function ProfileContent() {
 
           <section className="space-y-4">
             <div>
-              <h2 className="mb-2 font-heading text-lg font-extrabold">Daily usage</h2>
+              <h2 className="mb-2 font-heading text-lg font-extrabold">
+                Daily usage
+              </h2>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  Chat: {user.limits.chatMessagesToday}/{user.limits.chatDailyLimit}{" "}
-                  messages today
-                </li>
-                <li>
-                  Git commands: {user.limits.commandsUsedToday}/
-                  {user.isPro ? "∞" : user.limits.commandDailyLimit} today
-                </li>
-                <li>
-                  Guided demos: {user.limits.demosUsedToday}/
-                  {user.isPro ? "∞" : user.limits.demoDailyLimit} today
+                  Chat: {user.limits.chatMessagesToday}/
+                  {user.limits.chatDailyLimit} messages today
                 </li>
               </ul>
               <Link
@@ -248,8 +277,11 @@ export function ProfileContent() {
               </Link>
             </div>
             {!user.isPro ? (
-              <PrimaryLink href="/payment" className="inline-flex px-5 py-2 text-sm">
-                Upgrade for unlimited access — ₹149
+              <PrimaryLink
+                href="/payment"
+                className="inline-flex px-5 py-2 text-sm"
+              >
+                Upgrade to Pro — ₹149
               </PrimaryLink>
             ) : null}
           </section>

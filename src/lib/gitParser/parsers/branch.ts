@@ -48,10 +48,18 @@ export function parseBranch(parts: string[], rawInput: string): CommandResult {
     };
   }
 
+  if (rawFlag.startsWith("-")) {
+    return {
+      error: true,
+      message: `Unsupported branch option: ${rawFlag}`,
+      rawInput,
+    };
+  }
+
   // Create new branch
   return {
     type: "branch",
-    branchName: flag,
+    branchName: rawFlag,
     rawInput,
   };
 }

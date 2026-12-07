@@ -16,11 +16,13 @@ export function HeroTerminalMock({ className }: { className?: string }) {
       <div className="space-y-1.5 px-4 py-3 font-mono text-xs sm:text-sm">
         <p className="text-[#34D399]">$ git checkout -b feature/login</p>
         <p className="text-[#34D399]">$ git add .</p>
-        <p className="text-[#34D399]">$ git commit -m &quot;add login form&quot;</p>
+        <p className="text-[#34D399]">
+          $ git commit -m &quot;add login form&quot;
+        </p>
         <p className="text-[#FBBF24]">$ git merge feature/login</p>
       </div>
       <div className="border-t border-white/10 bg-[#172033] px-4 py-4">
-        <svg viewBox="0 0 320 120" className="h-auto w-full" aria-hidden>
+        <svg aria-hidden="true" viewBox="0 0 320 120" className="h-auto w-full">
           <path
             d="M40 90 L40 30 L120 30 L120 60"
             fill="none"
@@ -42,12 +44,56 @@ export function HeroTerminalMock({ className }: { className?: string }) {
             strokeWidth="4"
             strokeLinecap="round"
           />
-          <circle cx="40" cy="90" r="10" fill="#8B5CF6" stroke="#1E293B" strokeWidth="2" />
-          <circle cx="40" cy="30" r="10" fill="#8B5CF6" stroke="#1E293B" strokeWidth="2" />
-          <circle cx="120" cy="60" r="10" fill="#F472B6" stroke="#1E293B" strokeWidth="2" />
-          <circle cx="200" cy="90" r="10" fill="#F472B6" stroke="#1E293B" strokeWidth="2" />
-          <circle cx="280" cy="90" r="10" fill="#FBBF24" stroke="#1E293B" strokeWidth="2" />
-          <rect x="248" y="72" width="36" height="16" rx="8" fill="#1E293B" stroke="#FBBF24" strokeWidth="2" />
+          <circle
+            cx="40"
+            cy="90"
+            r="10"
+            fill="#8B5CF6"
+            stroke="#1E293B"
+            strokeWidth="2"
+          />
+          <circle
+            cx="40"
+            cy="30"
+            r="10"
+            fill="#8B5CF6"
+            stroke="#1E293B"
+            strokeWidth="2"
+          />
+          <circle
+            cx="120"
+            cy="60"
+            r="10"
+            fill="#F472B6"
+            stroke="#1E293B"
+            strokeWidth="2"
+          />
+          <circle
+            cx="200"
+            cy="90"
+            r="10"
+            fill="#F472B6"
+            stroke="#1E293B"
+            strokeWidth="2"
+          />
+          <circle
+            cx="280"
+            cy="90"
+            r="10"
+            fill="#FBBF24"
+            stroke="#1E293B"
+            strokeWidth="2"
+          />
+          <rect
+            x="248"
+            y="72"
+            width="36"
+            height="16"
+            rx="8"
+            fill="#1E293B"
+            stroke="#FBBF24"
+            strokeWidth="2"
+          />
           <text x="256" y="84" fill="white" fontSize="8" fontFamily="monospace">
             HEAD
           </text>

@@ -7,6 +7,11 @@ interface SerializedGitState {
   currentBranch: string;
   HEAD: string;
   pendingSquash?: PendingSquash | null;
+  index?: GitState["index"];
+  workdir?: GitState["workdir"];
+  remote?: GitState["remote"];
+  tracking?: GitState["tracking"];
+  merge?: GitState["merge"];
 }
 
 export function serializeGitState(state: GitState): SerializedGitState {
@@ -17,6 +22,11 @@ export function serializeGitState(state: GitState): SerializedGitState {
     currentBranch: state.currentBranch,
     HEAD: state.HEAD,
     pendingSquash: state.pendingSquash ?? null,
+    index: state.index,
+    workdir: state.workdir,
+    remote: state.remote,
+    tracking: state.tracking,
+    merge: state.merge,
   };
 }
 
@@ -30,5 +40,10 @@ export function deserializeGitState(data: unknown): GitState {
     currentBranch: obj.currentBranch ?? "main",
     HEAD: obj.HEAD ?? "",
     pendingSquash: obj.pendingSquash ?? null,
+    index: obj.index,
+    workdir: obj.workdir,
+    remote: obj.remote,
+    tracking: obj.tracking,
+    merge: obj.merge,
   };
 }

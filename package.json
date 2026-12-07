@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "drizzle-kit push && next build",
+    "build": "next build",
+    "test": "tsx --test tests/*.test.ts",
     "start": "next start",
     "lint": "biome check",
     "format": "biome format --write",

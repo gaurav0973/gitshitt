@@ -4,7 +4,10 @@ import type { CommandResult } from "../types";
  * Parses 'checkout' command
  * Formats: git checkout <branch> | git checkout -b <branch>
  */
-export function parseCheckout(parts: string[], rawInput: string): CommandResult {
+export function parseCheckout(
+  parts: string[],
+  rawInput: string,
+): CommandResult {
   if (parts.length < 2) {
     return {
       error: true,
@@ -33,9 +36,17 @@ export function parseCheckout(parts: string[], rawInput: string): CommandResult 
   }
 
   // Checkout existing branch
+  if (flag.startsWith("-")) {
+    return {
+      error: true,
+      message: `Unsupported checkout option: ${parts[1]}`,
+      rawInput,
+    };
+  }
+
   return {
     type: "checkout",
-    branchName: flag,
+    branchName: parts[1],
     createBranch: false,
     rawInput,
   };

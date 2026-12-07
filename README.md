@@ -2,13 +2,7 @@
 
 ### Learn and Practice Git without losing your shit.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-gitshitt-16a34a?style=for-the-badge)](https://gaurav0973.github.io/gitshitt/)
-
 gitshitt is an interactive Next.js app for learning and practicing Git workflows visually. It combines a terminal-style command runner with a live commit graph so you can step through branching, merging, rebasing, tagging, resetting, and related operations and immediately see how the repository state changes — without touching a real repo.
-
-Example deployment:
-
-https://gaurav0973.github.io/gitshitt/
 
 ## Screenshot
 
@@ -46,7 +40,17 @@ Interactive terminal and live commit graph in the presentation preset.
 - `git reset --hard HEAD~<n>`
 - `git reset --soft HEAD~<n>`
 - `git status`
-- `git pull <remote> <branch>`
+- `git pull` / `git pull origin <branch>`
+- `git commit -am "message"`
+
+Sandbox file commands: `echo "text" > file`, `echo "text" >> file`, `touch`, `rm`, `ls`, `cat`.
+`teammate "message" [file "content"]` adds a commit on the simulated `origin`, so there is something to pull.
+
+- `git merge --abort`
+
+A conflicting `git merge` or `git pull` writes conflict markers into the file. Resolve it, then run `git add` and `git commit`. Pro users also get a visual editor. Try the "Merge Conflict" demo.
+
+Conflicts in `git rebase` and `git merge --squash` are refused for now.
 
 ## Tech Stack
 
@@ -85,7 +89,10 @@ npm run build
 npm run start
 npm run lint
 npm run format
+npm test
 ```
+
+`npm run build` does not touch the database. After a schema change, run `npm run db:push` yourself.
 
 ## Project Structure
 

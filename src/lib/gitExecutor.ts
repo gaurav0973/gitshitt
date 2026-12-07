@@ -13,6 +13,7 @@ import { executeCheckout } from "./gitExecutor/executeCheckout";
 import { executeCommit } from "./gitExecutor/executeCommit";
 import { executeLog } from "./gitExecutor/executeLog";
 import { executeMerge } from "./gitExecutor/executeMerge";
+import { executeMergeAbort } from "./gitExecutor/executeMergeAbort";
 import { executePull } from "./gitExecutor/executePull";
 import { executeRebase } from "./gitExecutor/executeRebase";
 import { executeReset } from "./gitExecutor/executeReset";
@@ -48,6 +49,14 @@ export function executeCommand(
     };
   }
 
+  if (currentState.merge && blockedWhileMerging(command)) {
+    return {
+      success: false,
+      message:
+        "error: you have a merge in progress. Finish it with git commit, or run git merge --abort.",
+    };
+  }
+
   try {
     switch (command.type) {
       case "commit":
@@ -64,6 +73,8 @@ export function executeCommand(
         return executeCheckout(command, currentState);
       case "merge":
         return executeMerge(command, currentState);
+      case "merge-abort":
+        return executeMergeAbort(currentState);
       case "pull":
         return executePull(command, currentState);
       case "rebase":
@@ -92,4 +103,11 @@ export function executeCommand(
       message: err instanceof Error ? err.message : "Execution error",
     };
   }
+}
+
+function blockedWhileMerging(command: ParsedCommand): boolean {
+  if (command.type === "reset") return command.resetMode !== "--hard";
+  return ["checkout", "switch", "merge", "pull", "rebase", "squash"].includes(
+    command.type,
+  );
 }

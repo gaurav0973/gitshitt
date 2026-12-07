@@ -6,7 +6,7 @@
 export * from "./types";
 export * from "./validator";
 
-import { CommandResult } from "./types";
+import type { CommandResult } from "./types";
 import { smartSplit } from "./utils";
 import { parseAdd } from "./parsers/add";
 import { parseCommit } from "./parsers/commit";

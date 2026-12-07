@@ -48,10 +48,6 @@ export function HomeNav() {
 interface VisualizerHeaderProps {
   isPro?: boolean;
   isSignedIn?: boolean;
-  commandsUsedToday?: number;
-  commandDailyLimit?: number;
-  demosUsedToday?: number;
-  demoDailyLimit?: number;
   branchName?: string;
   statusMessage?: string | null;
   children?: React.ReactNode;
@@ -60,19 +56,15 @@ interface VisualizerHeaderProps {
 export function VisualizerHeader({
   isPro = false,
   isSignedIn = false,
-  commandsUsedToday,
-  commandDailyLimit,
-  demosUsedToday,
-  demoDailyLimit,
   branchName,
   statusMessage,
   children,
 }: VisualizerHeaderProps) {
   const planBadge = isPro
-    ? "Pro plan · unlimited"
+    ? "Pro plan"
     : isSignedIn
-      ? `Free plan · ${commandsUsedToday ?? 0}/${commandDailyLimit ?? 5} cmds · ${demosUsedToday ?? 0}/${demoDailyLimit ?? 3} demos`
-      : "Guest · sign in to save progress";
+      ? "Free plan"
+      : "Guest · no login needed";
 
   return (
     <header className="border-b-2 border-border bg-card px-4 py-2.5 md:px-6">
@@ -83,7 +75,12 @@ export function VisualizerHeader({
               href="/"
               className="hidden items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground sm:inline-flex"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+              >
                 <path
                   d="M19 12H5M11 6l-6 6 6 6"
                   stroke="currentColor"
@@ -184,7 +181,7 @@ export function ProfileHeader({ isPro = false }: { isPro?: boolean }) {
           href="/git-visualizer"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
             <path
               d="M19 12H5M11 6l-6 6 6 6"
               stroke="currentColor"
@@ -217,7 +214,7 @@ export function SimpleBackNav({
       href={href}
       className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
         <path
           d="M19 12H5M11 6l-6 6 6 6"
           stroke="currentColor"

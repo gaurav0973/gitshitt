@@ -6,7 +6,10 @@ import type { ExecutionResult } from "./types";
  * Execute: git log
  * Shows commit history
  */
-export function executeLog(command: ParsedCommand, state: GitState): ExecutionResult {
+export function executeLog(
+  command: ParsedCommand,
+  state: GitState,
+): ExecutionResult {
   const branch = state.branches.get(state.currentBranch);
   const headId = branch?.headCommitId;
 

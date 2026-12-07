@@ -12,7 +12,9 @@ export function PaymentCheckoutButton() {
     setError(null);
 
     try {
-      const response = await fetch("/api/payments/checkout", { method: "POST" });
+      const response = await fetch("/api/payments/checkout", {
+        method: "POST",
+      });
       const data = (await response.json()) as {
         checkoutUrl?: string;
         error?: string;

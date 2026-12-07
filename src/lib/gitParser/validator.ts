@@ -1,4 +1,4 @@
-import { ParsedCommand } from "./types";
+import type { ParsedCommand } from "./types";
 
 /**
  * Validates if a command can be executed given current git state
@@ -7,7 +7,7 @@ import { ParsedCommand } from "./types";
 export function validateCommand(
   command: ParsedCommand,
   currentBranch: string,
-  existingBranches: string[]
+  existingBranches: string[],
 ): { valid: true } | { valid: false; reason: string } {
   switch (command.type) {
     case "add":
@@ -49,7 +49,10 @@ export function validateCommand(
           reason: "Cannot merge a branch into itself",
         };
       }
-      if (command.targetBranch && !existingBranches.includes(command.targetBranch)) {
+      if (
+        command.targetBranch &&
+        !existingBranches.includes(command.targetBranch)
+      ) {
         return {
           valid: false,
           reason: `Branch '${command.targetBranch}' does not exist`,
@@ -64,7 +67,10 @@ export function validateCommand(
           reason: "Cannot delete the currently checked out branch",
         };
       }
-      if (command.branchName && !existingBranches.includes(command.branchName)) {
+      if (
+        command.branchName &&
+        !existingBranches.includes(command.branchName)
+      ) {
         return {
           valid: false,
           reason: `Branch '${command.branchName}' does not exist`,
@@ -88,7 +94,10 @@ export function validateCommand(
           reason: "Cannot rebase a branch onto itself",
         };
       }
-      if (command.targetBranch && !existingBranches.includes(command.targetBranch)) {
+      if (
+        command.targetBranch &&
+        !existingBranches.includes(command.targetBranch)
+      ) {
         return {
           valid: false,
           reason: `Branch '${command.targetBranch}' does not exist`,
@@ -103,19 +112,13 @@ export function validateCommand(
           reason: "Cannot squash a branch onto itself",
         };
       }
-      if (command.targetBranch && !existingBranches.includes(command.targetBranch)) {
+      if (
+        command.targetBranch &&
+        !existingBranches.includes(command.targetBranch)
+      ) {
         return {
           valid: false,
           reason: `Branch '${command.targetBranch}' does not exist`,
-        };
-      }
-      return { valid: true };
-
-    case "pull":
-      if (!command.remoteName || !command.remoteBranch) {
-        return {
-          valid: false,
-          reason: "Pull requires a remote and branch",
         };
       }
       return { valid: true };
@@ -124,7 +127,8 @@ export function validateCommand(
       if (!command.resetMode || !command.resetTarget) {
         return {
           valid: false,
-          reason: "Reset requires mode and target (e.g. git reset --hard HEAD~1)",
+          reason:
+            "Reset requires mode and target (e.g. git reset --hard HEAD~1)",
         };
       }
 

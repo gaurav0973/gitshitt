@@ -23,15 +23,18 @@ import {
 import Link from "next/link";
 
 const FREE_FEATURES = [
-  "Interactive terminal sandbox",
+  "Unlimited Git commands, no login needed",
   "Live commit graph",
-  "3 guided demo flows",
+  "All guided demo flows",
+  "Merge conflict practice in the terminal",
+  "5 AI tutor messages a day with a free account",
 ];
 
 const PRO_FEATURES = [
-  "Every Git command, no limits",
+  "Everything in Free",
+  "Visual merge conflict editor",
   "Save & resume your sessions",
-  "Presentation & recording presets",
+  "100 AI tutor messages a day",
   "Priority feature requests",
 ];
 
@@ -169,11 +172,11 @@ export default function HomePage() {
           <div className="relative mx-auto max-w-4xl text-center">
             <Eyebrow className="mx-auto">Pricing</Eyebrow>
             <h2 className="mt-4 font-heading text-3xl font-extrabold sm:text-4xl">
-              Free to start. ₹149 to unlock it all.
+              Free to practice. ₹149 for Pro.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-              Practice for free with demos and core commands. Pay once to unlock
-              the full playground forever.
+              Practice for free with every command and demo. Pay once to save
+              your sessions and ask the AI tutor more.
             </p>
 
             <div className="mx-auto mt-10 grid max-w-4xl items-stretch gap-6 md:grid-cols-2">
@@ -229,7 +232,7 @@ export default function HomePage() {
                   href="/payment"
                   className="mt-auto w-full justify-center pt-8"
                 >
-                  Unlock full access
+                  Get Pro
                 </PrimaryLink>
               </StickerCard>
             </div>

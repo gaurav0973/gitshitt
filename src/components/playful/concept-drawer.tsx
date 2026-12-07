@@ -52,9 +52,7 @@ function ConceptIntuitionDrawer({
   }
 
   const atChatLimit =
-    chatLimit !== undefined &&
-    chatUsed !== undefined &&
-    chatUsed >= chatLimit;
+    chatLimit !== undefined && chatUsed !== undefined && chatUsed >= chatLimit;
 
   const sendMessage = async () => {
     const trimmed = input.trim();
@@ -162,7 +160,10 @@ function ConceptIntuitionDrawer({
                   const next = [...prev];
                   const last = next[next.length - 1];
                   if (last?.role === "assistant") {
-                    next[next.length - 1] = { ...last, content: data.reply ?? "" };
+                    next[next.length - 1] = {
+                      ...last,
+                      content: data.reply ?? "",
+                    };
                   }
                   return next;
                 });
@@ -204,7 +205,9 @@ function ConceptIntuitionDrawer({
       <aside className="flex h-full w-full max-w-md flex-col border-l-2 border-foreground bg-card shadow-pop-lg">
         <div className="flex items-center justify-between border-b-2 border-border px-5 py-4">
           <div>
-            <h2 className="font-heading text-lg font-bold">Concept Intuition</h2>
+            <h2 className="font-heading text-lg font-bold">
+              Concept Intuition
+            </h2>
             {chatLimit !== undefined && chatUsed !== undefined ? (
               <p className="text-xs text-muted-foreground">
                 {chatUsed}/{chatLimit} messages today
@@ -338,7 +341,10 @@ export function ConceptIntuitionFab({
             Concept intuition
           </span>
         </span>
-        <ArrowRightIcon size={14} className="ml-1 hidden text-foreground sm:inline" />
+        <ArrowRightIcon
+          size={14}
+          className="ml-1 hidden text-foreground sm:inline"
+        />
       </button>
 
       <ConceptIntuitionDrawer

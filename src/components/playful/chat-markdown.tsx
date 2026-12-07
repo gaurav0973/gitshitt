@@ -25,10 +25,14 @@ const chatMarkdownComponents: Components = {
     </h3>
   ),
   h2: ({ children }) => (
-    <h4 className="mb-2 font-heading text-sm font-bold last:mb-0">{children}</h4>
+    <h4 className="mb-2 font-heading text-sm font-bold last:mb-0">
+      {children}
+    </h4>
   ),
   h3: ({ children }) => (
-    <h5 className="mb-2 font-heading text-sm font-bold last:mb-0">{children}</h5>
+    <h5 className="mb-2 font-heading text-sm font-bold last:mb-0">
+      {children}
+    </h5>
   ),
   blockquote: ({ children }) => (
     <blockquote className="mb-2 border-l-4 border-accent pl-3 text-muted-foreground last:mb-0">

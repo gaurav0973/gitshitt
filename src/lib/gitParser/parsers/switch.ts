@@ -1,4 +1,4 @@
-import { CommandResult } from "../types";
+import type { CommandResult } from "../types";
 
 /**
  * Parses 'switch' command
@@ -31,9 +31,17 @@ export function parseSwitch(parts: string[], rawInput: string): CommandResult {
     };
   }
 
+  if (flag.startsWith("-")) {
+    return {
+      error: true,
+      message: `Unsupported switch option: ${parts[1]}`,
+      rawInput,
+    };
+  }
+
   return {
     type: "switch",
-    branchName: flag,
+    branchName: parts[1],
     createBranch: false,
     rawInput,
   };

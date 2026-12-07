@@ -1,4 +1,4 @@
-import { CommandResult } from "../types";
+import type { CommandResult } from "../types";
 
 /**
  * Parses 'merge' command
@@ -7,6 +7,10 @@ import { CommandResult } from "../types";
 export function parseMerge(parts: string[], rawInput: string): CommandResult {
   let squash = false;
   let branchIndex = 1;
+
+  if (parts[1] === "--abort") {
+    return { type: "merge-abort", rawInput };
+  }
 
   // Check for --squash flag
   if (parts[1] === "--squash") {

@@ -1,4 +1,4 @@
-﻿import { and, asc, eq } from "drizzle-orm";
+﻿import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { conversations, messages } from "@/db/schema";
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const user = await requireUser();
     const body = await request.json();
 
-    let parsed;
+    let parsed: ReturnType<typeof parseChatRequestBody>;
     try {
       parsed = parseChatRequestBody(body);
     } catch (error) {
@@ -33,7 +33,11 @@ export async function POST(request: Request) {
 
     const usage = await getChatUsageToday(user.id, user.isPro);
     if (usage.used >= usage.limit) {
-      throw new ApiError(429, "Daily chat limit reached", "daily_limit_reached");
+      throw new ApiError(
+        429,
+        "Daily chat limit reached",
+        "daily_limit_reached",
+      );
     }
 
     let conversationId = parsed.conversationId;
@@ -68,10 +72,10 @@ export async function POST(request: Request) {
       .select({ role: messages.role, content: messages.content })
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
-      .orderBy(asc(messages.createdAt))
+      .orderBy(desc(messages.createdAt))
       .limit(10);
 
-    const chatHistory = history.map((item) => ({
+    const chatHistory = history.reverse().map((item) => ({
       role: item.role as "user" | "assistant",
       content: item.content,
     }));

@@ -1,3 +1,4 @@
+import { changesBetween, setFile, treeOf } from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
 import { generateCommitId, type Commit, type GitState } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
@@ -14,7 +15,28 @@ export function executeCommit(
   command: ParsedCommand,
   state: GitState,
 ): ExecutionResult {
-  const message = command.message || "Unnamed commit";
+  const merging = state.merge;
+  if (merging && merging.conflicts.length > 0) {
+    return {
+      success: false,
+      message: `error: Committing is not possible because you have unmerged files:\n  ${merging.conflicts.join("\n  ")}\nFix them, then run git add.`,
+    };
+  }
+  if (merging && command.branchName) {
+    return { success: false, message: "Finish the merge first." };
+  }
+
+  const message =
+    command.message ||
+    (merging
+      ? `Merge branch '${merging.label}' into '${state.currentBranch}'`
+      : "");
+  if (!message) {
+    return {
+      success: false,
+      message: 'Commit requires a message: git commit -m "your message"',
+    };
+  }
   const targetBranchName = command.branchName || state.currentBranch;
 
   // If a specific branch is targeted, validate it exists
@@ -37,6 +59,37 @@ export function executeCommit(
   const isInitialCommit = targetBranch.headCommitId === "";
   const parentCommitId = isInitialCommit ? null : targetBranch.headCommitId;
 
+  const onCurrent = targetBranchName === state.currentBranch;
+  const workdir = state.workdir ?? {};
+  let index = state.index ?? {};
+  let files = treeOf(state, targetBranch.headCommitId);
+
+  if (onCurrent) {
+    // -a stages changes to tracked files, never untracked ones
+    if (command.all) {
+      for (const path of Object.keys(index)) {
+        index = setFile(index, path, workdir[path]);
+      }
+    }
+
+    // With no files at all, empty commits are allowed to practice the graph
+    const hasFiles = Object.keys({ ...files, ...index, ...workdir }).length > 0;
+    if (
+      hasFiles &&
+      !state.pendingSquash &&
+      !merging &&
+      changesBetween(files, index).length === 0
+    ) {
+      return {
+        success: false,
+        message: changesBetween(index, workdir).length
+          ? 'no changes added to commit (use "git add")'
+          : "nothing to commit, working tree clean",
+      };
+    }
+    files = index;
+  }
+
   // Create new commit
   const newCommitId = generateCommitId();
   const newCommit: Commit = {
@@ -46,11 +99,18 @@ export function executeCommit(
     author: "You",
     timestamp: Date.now(),
     branch: targetBranchName,
+    files,
+    ...(merging && {
+      parentIds: [targetBranch.headCommitId, merging.theirs],
+      mergeType: "merge" as const,
+    }),
   };
 
   // Update state
   const newState = deepCloneGitState(state);
   newState.commits.set(newCommitId, newCommit);
+  newState.index = index;
+  newState.merge = null;
 
   // If there was a pending squash merge on the current branch and we're committing to the current branch
   // consume it (clear the pending squash but don't treat this commit as a merge commit)

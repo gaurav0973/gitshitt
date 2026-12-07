@@ -3,6 +3,8 @@
  * Defines the data structures and types for representing git repository state
  */
 
+import type { Files } from "./gitFiles";
+
 /**
  * Represents a single commit in the git repository
  */
@@ -14,6 +16,7 @@ export interface Commit {
   author: string;
   timestamp: number; // milliseconds
   branch?: string; // Branch this commit was created on
+  files?: Files; // Snapshot of tracked files
   mergeType?: "merge" | "rebase" | "squash"; // Type of merge operation
 }
 
@@ -55,6 +58,23 @@ export interface GitState {
   currentBranch: string; // Name of currently checked out branch
   HEAD: string; // Current commit id
   pendingSquash?: PendingSquash | null;
+  index?: Files; // Staging area
+  workdir?: Files; // Files on disk
+  remote?: Remote; // The simulated "origin" repository
+  tracking?: Record<string, string>; // Last seen origin/<branch> heads
+  merge?: PendingMerge | null; // Set while a conflicted merge is unfinished
+}
+
+export interface PendingMerge {
+  theirs: string; // Commit being merged in
+  label: string; // Branch name it came from
+  conflicts: string[]; // Files not yet marked resolved
+  before: { index: Files; workdir: Files }; // Restored by --abort
+}
+
+export interface Remote {
+  branches: Record<string, string>; // branchName -> commitId
+  commits: Record<string, Commit>;
 }
 
 /**
@@ -169,7 +189,10 @@ export function getCurrentBranch(state: GitState): Branch | undefined {
 /**
  * Get all commits for a specific branch (commits reachable from branch HEAD)
  */
-export function getCommitsForBranch(state: GitState, branchName: string): Commit[] {
+export function getCommitsForBranch(
+  state: GitState,
+  branchName: string,
+): Commit[] {
   const branch = state.branches.get(branchName);
   if (!branch) return [];
 
@@ -191,7 +214,10 @@ export function getCommitsForBranch(state: GitState, branchName: string): Commit
  * Returns nodes positioned and edges connecting them
  * Branches alternate left/right positioning
  */
-export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' | 'right' = 'right'): {
+export function buildCommitGraph(
+  state: GitState,
+  firstBranchDirection: "left" | "right" = "right",
+): {
   nodes: CommitNode[];
   edges: CommitEdge[];
 } {
@@ -206,11 +232,12 @@ export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' |
 
   // Sort branches by creation time to ensure consistent ordering
   const sortedBranches = Array.from(state.branches.values()).sort(
-    (a, b) => a.createdAt - b.createdAt
+    (a, b) => a.createdAt - b.createdAt,
   );
 
   const getParentIds = (commit: Commit): string[] => {
-    if (commit.parentIds && commit.parentIds.length > 0) return commit.parentIds;
+    if (commit.parentIds && commit.parentIds.length > 0)
+      return commit.parentIds;
     return commit.parentId ? [commit.parentId] : [];
   };
 
@@ -239,14 +266,17 @@ export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' |
 
   // Generate a sequence of column positions based on direction
   // This allows us to reuse positions as branches are deleted
-  const generateColumnPosition = (index: number, direction: 'left' | 'right'): number => {
+  const generateColumnPosition = (
+    index: number,
+    direction: "left" | "right",
+  ): number => {
     if (index === 0) return 0; // Main branch always at center
 
     // Generate alternating positions: direction goes first, then opposite
     const level = Math.ceil(index / 2);
     const isSecondHalf = index % 2 === 0;
 
-    if (direction === 'right') {
+    if (direction === "right") {
       return isSecondHalf ? -level : level;
     } else {
       return isSecondHalf ? level : -level;
@@ -281,7 +311,10 @@ export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' |
     }
 
     branchSlotIndex.set(branch.name, slotIndex);
-    const columnPosition = generateColumnPosition(slotIndex, firstBranchDirection);
+    const columnPosition = generateColumnPosition(
+      slotIndex,
+      firstBranchDirection,
+    );
     branchColumns.set(branch.name, columnPosition);
   });
 
@@ -303,7 +336,7 @@ export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' |
     }
 
     const maxParentDepth = Math.max(
-      ...parentIds.map((parentId) => getCommitDepthInternal(parentId))
+      ...parentIds.map((parentId) => getCommitDepthInternal(parentId)),
     );
     const depth = maxParentDepth + 1;
     depthCache.set(commitId, depth);
@@ -335,7 +368,8 @@ export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' |
   // Calculate y position based on max parent depth
   for (const commit of commits) {
     // Use the computed branch ownership, fallback to stored branch, then current branch
-    const branchName = commitToBranch.get(commit.id) || commit.branch || state.currentBranch;
+    const branchName =
+      commitToBranch.get(commit.id) || commit.branch || state.currentBranch;
     const xPosition = branchColumns.get(branchName) || 0;
     const yPosition = getCommitDepthInternal(commit.id);
 
@@ -353,7 +387,9 @@ export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' |
   // Create edges connecting parent to child
   for (const node of nodes) {
     // Support both old parentId and new parentIds array
-    const parentIds = node.commit.parentIds || (node.commit.parentId ? [node.commit.parentId] : []);
+    const parentIds =
+      node.commit.parentIds ||
+      (node.commit.parentId ? [node.commit.parentId] : []);
 
     for (const parentId of parentIds) {
       const parentNode = commitIdToNode.get(parentId);
@@ -376,7 +412,10 @@ export function buildCommitGraph(state: GitState, firstBranchDirection: 'left' |
 /**
  * Check if a commit is the HEAD of any branch
  */
-export function isCommitBranchHead(state: GitState, commitId: string): string[] {
+export function isCommitBranchHead(
+  state: GitState,
+  commitId: string,
+): string[] {
   const branches: string[] = [];
   for (const [branchName, branch] of state.branches) {
     if (branch.headCommitId === commitId) {
@@ -390,7 +429,9 @@ export function isCommitBranchHead(state: GitState, commitId: string): string[] 
  * Check if a commit has a tag
  */
 export function getCommitTags(state: GitState, commitId: string): Tag[] {
-  return Array.from(state.tags.values()).filter((tag) => tag.commitId === commitId);
+  return Array.from(state.tags.values()).filter(
+    (tag) => tag.commitId === commitId,
+  );
 }
 
 /**
@@ -430,7 +471,7 @@ export function validateSquashMerges(state: GitState): {
     if (commit.mergeType === "squash") {
       errors.push(
         `ERROR: Squash merge commit found (id: ${commit.id}). ` +
-        `Squash merges must not create labeled commit nodes.`
+          `Squash merges must not create labeled commit nodes.`,
       );
     }
   }
@@ -440,7 +481,7 @@ export function validateSquashMerges(state: GitState): {
   if (state.pendingSquash) {
     errors.push(
       `WARNING: Pending squash merge staged but not yet committed. ` +
-      `Run "git commit" to finalize the squash merge.`
+        `Run "git commit" to finalize the squash merge.`,
     );
   }
 

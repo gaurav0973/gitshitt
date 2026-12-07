@@ -1,3 +1,4 @@
+import { isAncestor } from "./gitExecutor/isAncestor";
 import type { GitState } from "./gitState";
 
 export interface Quest {
@@ -86,7 +87,22 @@ export const QUESTS: Quest[] = [
     xp: 300,
     badge: "Merge",
     color: "peach",
-    checkCompleted: (state: GitState) => {
+    checkCompleted: (state: GitState, previousState?: GitState) => {
+      // A fast-forward adds no commit: the branch just moves up to another one
+      if (
+        previousState &&
+        previousState.HEAD &&
+        previousState.currentBranch === state.currentBranch &&
+        previousState.HEAD !== state.HEAD &&
+        previousState.commits.has(state.HEAD) &&
+        isAncestor(previousState.HEAD, state.HEAD, state) &&
+        Array.from(state.branches.values()).some(
+          (b) =>
+            b.name !== state.currentBranch && b.headCommitId === state.HEAD,
+        )
+      ) {
+        return true;
+      }
       for (const commit of state.commits.values()) {
         if (
           commit.mergeType === "merge" ||
