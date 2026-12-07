@@ -1,19 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { userStats } from "@/db/schema";
-
-function startOfDayUtc(date: Date): Date {
-  return new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-  );
-}
-
-function daysBetween(a: Date, b: Date): number {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round(
-    (startOfDayUtc(b).getTime() - startOfDayUtc(a).getTime()) / msPerDay,
-  );
-}
+import { indiaDay } from "@/lib/day";
 
 export async function recordStatsEvent(
   userId: string,
@@ -33,7 +21,7 @@ export async function recordStatsEvent(
   let streakDays = stats.streakDays;
 
   if (stats.lastActiveDate) {
-    const gap = daysBetween(stats.lastActiveDate, now);
+    const gap = indiaDay(now) - indiaDay(stats.lastActiveDate);
     if (gap === 0) {
       // same day, keep streak
     } else if (gap === 1) {
@@ -48,10 +36,9 @@ export async function recordStatsEvent(
   await db
     .update(userStats)
     .set({
-      commandCount:
-        type === "command" ? stats.commandCount + 1 : stats.commandCount,
-      sessionCount:
-        type === "session" ? stats.sessionCount + 1 : stats.sessionCount,
+      // Added in the database, so requests that overlap are all counted
+      commandCount: sql`${userStats.commandCount} + ${type === "command" ? 1 : 0}`,
+      sessionCount: sql`${userStats.sessionCount} + ${type === "session" ? 1 : 0}`,
       streakDays,
       lastActiveDate: now,
     })

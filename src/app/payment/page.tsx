@@ -9,7 +9,6 @@ const PRO_FEATURES = [
   "Visual merge conflict editor",
   "Save and resume your sessions",
   "100 AI tutor messages a day",
-  "Priority feature requests",
 ];
 
 export default function PaymentPage() {

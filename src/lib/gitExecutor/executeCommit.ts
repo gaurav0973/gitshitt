@@ -2,7 +2,61 @@ import { changesBetween, setFile, treeOf } from "../gitFiles";
 import type { ParsedCommand } from "../gitParser";
 import { generateCommitId, type Commit, type GitState } from "../gitState";
 import { deepCloneGitState } from "./deepCloneGitState";
+import { pruneUnreachable } from "./pruneUnreachable";
 import type { ExecutionResult } from "./types";
+
+/**
+ * Execute: git commit --amend [-m "message"]
+ * Replaces the last commit. The old one stays reachable through the reflog.
+ */
+function amendCommit(command: ParsedCommand, state: GitState): ExecutionResult {
+  const branch = state.branches.get(state.currentBranch);
+  const old = state.commits.get(branch?.headCommitId ?? "");
+
+  if (state.merge) {
+    return {
+      success: false,
+      message: `fatal: cannot amend while a ${state.merge.kind ?? "merge"} is in progress.`,
+    };
+  }
+  if (command.branchName) {
+    return { success: false, message: "--amend works on the current branch." };
+  }
+  if (!old) {
+    return { success: false, message: "fatal: You have nothing to amend." };
+  }
+
+  let index = state.index ?? {};
+  if (command.all) {
+    for (const path of Object.keys(index)) {
+      index = setFile(index, path, state.workdir?.[path]);
+    }
+  }
+
+  const id = generateCommitId();
+  const message = command.message || old.message;
+  const newState = deepCloneGitState(state);
+  newState.commits.set(id, {
+    ...old,
+    id,
+    message,
+    timestamp: Date.now(),
+    branch: state.currentBranch,
+    files: index,
+  });
+  newState.index = index;
+  newState.pendingSquash = null;
+  const moved = newState.branches.get(state.currentBranch);
+  if (moved) moved.headCommitId = id;
+  newState.HEAD = id;
+  pruneUnreachable(newState);
+
+  return {
+    success: true,
+    message: `[${state.currentBranch} ${id}] ${message}`,
+    newState,
+  };
+}
 
 /**
  * Execute: git commit -m "message" [-b branch]
@@ -15,6 +69,8 @@ export function executeCommit(
   command: ParsedCommand,
   state: GitState,
 ): ExecutionResult {
+  if (command.amend) return amendCommit(command, state);
+
   const merging = state.merge;
   if (merging && merging.conflicts.length > 0) {
     return {

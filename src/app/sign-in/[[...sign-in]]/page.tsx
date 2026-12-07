@@ -23,6 +23,7 @@ export default function SignInPage() {
             appearance={clerkSignInAppearance}
             routing="path"
             path="/sign-in"
+            signUpUrl="/sign-up"
           />
         </div>
 

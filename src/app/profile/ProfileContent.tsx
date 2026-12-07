@@ -1,21 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { SignOutButton } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
 import { PageShell } from "@/components/page-shell";
+import { SavedSessions } from "@/components/saved-sessions";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { useAppUser } from "@/hooks/useAppUser";
-
-const BADGES = ["First merge", "Rebase master", "Tag it", "Reset hero"];
-
-interface SavedSessionSummary {
-  id: string;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
-}
+import { getCompletedQuestIds, QUESTS } from "@/lib/questSystem";
 
 function initials(name: string | null, email: string): string {
   if (name) {
@@ -31,21 +25,15 @@ function initials(name: string | null, email: string): string {
 
 export function ProfileContent() {
   const { user, loading, isSignedIn } = useAppUser();
-  const [sessions, setSessions] = useState<SavedSessionSummary[]>([]);
+  const { signOut } = useClerk();
+  const router = useRouter();
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!user?.isPro) {
-      setSessions([]);
-      return;
-    }
+    setCompletedIds(getCompletedQuestIds());
+  }, []);
 
-    void fetch("/api/sessions")
-      .then((response) => response.json())
-      .then((data: { sessions?: SavedSessionSummary[] }) => {
-        setSessions(data.sessions ?? []);
-      })
-      .catch(() => setSessions([]));
-  }, [user?.isPro]);
+  const earned = QUESTS.filter((quest) => completedIds.includes(quest.id));
 
   const back = { href: "/git-visualizer", label: "Visualizer" };
 
@@ -53,6 +41,16 @@ export function ProfileContent() {
     return (
       <PageShell back={back}>
         <p className="text-sm text-muted-foreground">Loading profile…</p>
+      </PageShell>
+    );
+  }
+
+  if (isSignedIn && !user) {
+    return (
+      <PageShell back={back}>
+        <p role="alert" className="text-sm text-muted-foreground">
+          Could not load your profile. Refresh the page to try again.
+        </p>
       </PageShell>
     );
   }
@@ -73,7 +71,7 @@ export function ProfileContent() {
   }
 
   const stats = [
-    { title: "Sessions", value: String(user.stats.sessionCount) },
+    { title: "Visits", value: String(user.stats.sessionCount) },
     { title: "Commands run", value: String(user.stats.commandCount) },
     { title: "Current streak", value: `${user.stats.streakDays}-day` },
   ];
@@ -92,11 +90,15 @@ export function ProfileContent() {
             <Link href="/payment">Upgrade to Pro, ₹149</Link>
           </Button>
         ) : null}
-        <SignOutButton>
-          <Button variant="outline" className="mt-4 w-full">
-            Sign out
-          </Button>
-        </SignOutButton>
+        {/* A full page load: refreshing this protected page after sign-out
+            would send the visitor to sign-in instead of the homepage. */}
+        <Button
+          variant="outline"
+          className="mt-4 w-full"
+          onClick={() => void signOut(() => window.location.assign("/"))}
+        >
+          Sign out
+        </Button>
       </div>
 
       <div className="min-w-0 space-y-8">
@@ -116,13 +118,22 @@ export function ProfileContent() {
 
         <section>
           <h2 className="mb-4 text-2xl font-medium">Badges earned</h2>
-          <ul className="flex flex-wrap gap-2">
-            {BADGES.map((badge) => (
-              <li key={badge}>
-                <Chip className="px-3 py-1 text-xs">{badge}</Chip>
-              </li>
-            ))}
-          </ul>
+          {earned.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {earned.map((quest) => (
+                <li key={quest.id}>
+                  <Chip className="px-3 py-1 text-xs">{quest.title}</Chip>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              None yet. Finish a goal in the visualizer to earn one.
+            </p>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">
+            {earned.length} of {QUESTS.length}, counted in this browser.
+          </p>
         </section>
 
         <section>
@@ -137,21 +148,10 @@ export function ProfileContent() {
                   <Link href="/payment">Get Pro</Link>
                 </Button>
               </div>
-            ) : sessions.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-muted-foreground">
-                No saved sessions yet. Save one from the visualizer.
-              </p>
             ) : (
-              <ul className="divide-y divide-card-edge">
-                {sessions.map((session) => (
-                  <li key={session.id} className="px-4 py-3 text-sm">
-                    <p className="font-medium">{session.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Updated {new Date(session.updatedAt).toLocaleDateString()}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <SavedSessions
+                onOpen={(id) => router.push(`/git-visualizer?session=${id}`)}
+              />
             )}
           </div>
         </section>

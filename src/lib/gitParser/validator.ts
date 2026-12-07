@@ -132,13 +132,6 @@ export function validateCommand(
         };
       }
 
-      if (command.resetMode !== "--hard" && command.resetMode !== "--soft") {
-        return {
-          valid: false,
-          reason: "Reset mode must be --hard or --soft",
-        };
-      }
-
       return { valid: true };
 
     default:

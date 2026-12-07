@@ -26,6 +26,7 @@ Interactive terminal and live commit graph in the presentation preset.
 - `git branch <name>`
 - `git branch -d <name>`
 - `git branch -D <name>`
+- `git branch -m [old] <new>` (not `main`, which the sandbox always keeps)
 - `git checkout <branch>`
 - `git checkout -b <branch>`
 - `git switch <branch>`
@@ -37,8 +38,7 @@ Interactive terminal and live commit graph in the presentation preset.
 - `git tag <name>`
 - `git log`
 - `git log --oneline`
-- `git reset --hard <commit>`
-- `git reset --soft <commit>`
+- `git reset [--hard|--soft|--mixed] [commit]` (`--mixed` and `HEAD` by default)
 - `git revert <commit>`
 - `git cherry-pick <commit>`
 - `git stash` (`-u`, `-m`), `git stash list|pop|apply|drop`
@@ -46,6 +46,10 @@ Interactive terminal and live commit graph in the presentation preset.
 - `git status`
 - `git pull` / `git pull origin <branch>`
 - `git commit -am "message"`
+- `git commit --amend` (`-m`, `--no-edit`)
+- `git restore <file>`, `git restore --staged <file>`
+- `git init` (the sandbox is already a repository, so it only says so)
+- `git help` / `help`, and `clear` to empty the terminal
 
 Sandbox file commands: `echo "text" > file`, `echo "text" >> file`, `touch`, `rm`, `ls`, `cat`.
 `teammate "message" [file "content"]` adds a commit on the simulated `origin`, so there is something to pull.
@@ -62,9 +66,17 @@ Conflicts in `git rebase` and `git merge --squash` are refused for now.
 
 A `<commit>` can be `HEAD~2`, `HEAD@{1}`, a branch, a tag or a commit id.
 
+There is no detached HEAD: to look at an old commit, make a branch there with `git checkout -b <name> <commit>`.
+
 ## Rescue Lessons
 
 Pick one from the demo menu. Each lesson builds a broken repo, states a goal and gives hints. Lessons are data in `src/lib/lessons.ts`.
+
+## Accounts and Pro
+
+The sandbox works without signing in. A free account adds progress stats and 5 AI tutor messages a day. Pro is a one-time ₹149 payment and adds the visual conflict editor, saved sessions (open or delete them from the profile or the **Load** button) and 100 tutor messages a day.
+
+Streaks and daily limits reset at midnight in India. Goal badges are stored in the browser.
 
 ## Tech Stack
 
@@ -74,6 +86,10 @@ Pick one from the demo menu. Each lesson builds a broken repo, states a goal and
 - Tailwind CSS 4
 - Framer Motion
 - Biome
+- Clerk (sign-in)
+- Drizzle + Neon (database)
+- Dodo Payments
+- OpenAI (AI tutor)
 
 ## Local Development
 
@@ -83,13 +99,29 @@ Pick one from the demo menu. Each lesson builds a broken repo, states a goal and
 npm install
 ```
 
-2. Start the development server:
+2. Create a `.env` file:
+
+```text
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+DATABASE_URL=
+OPENAI_API_KEY=
+DODO_PAYMENTS_API_KEY=
+DODO_PRO_PRODUCT_ID=
+DODO_WEBHOOK_SECRET=
+DODO_ENVIRONMENT=test
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+For a new empty database, run `npm run db:push`. Send Dodo webhooks to `/api/webhooks/dodo`.
+
+3. Start the development server:
 
 ```bash
 npm run dev
 ```
 
-3. Open the app in your browser:
+4. Open the app in your browser:
 
 ```text
 http://localhost:3000

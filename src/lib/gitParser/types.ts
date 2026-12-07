@@ -9,6 +9,8 @@ export type GitCommandType =
   | "branch"
   | "branch-delete"
   | "branch-list"
+  | "branch-rename"
+  | "restore"
   | "checkout"
   | "switch"
   | "merge"
@@ -31,9 +33,12 @@ export interface ParsedCommand {
   type: GitCommandType;
   message?: string;
   branchName?: string;
+  newName?: string;
+  amend?: boolean;
+  staged?: boolean;
   targetBranch?: string;
   oneline?: boolean;
-  resetMode?: "--hard" | "--soft";
+  resetMode?: "--hard" | "--soft" | "--mixed";
   resetTarget?: string;
   force?: boolean;
   all?: boolean;

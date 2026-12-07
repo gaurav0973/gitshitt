@@ -182,6 +182,11 @@ export const TerminalComponent = React.forwardRef<
       setHistoryIndex(-1);
       setCurrentCommand("");
 
+      if (command === "clear") {
+        setHistory([]);
+        return;
+      }
+
       setIsLoading(true);
       try {
         const output = await onCommand(command);

@@ -65,7 +65,7 @@ export function VisualizerHeader({
               <Link href="/sign-in">Log in</Link>
             </Button>
             <Button asChild size="sm">
-              <Link href="/sign-in">Sign up free</Link>
+              <Link href="/sign-up">Sign up free</Link>
             </Button>
           </>
         )}

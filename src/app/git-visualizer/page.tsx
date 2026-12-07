@@ -8,6 +8,8 @@ import {
   type TerminalOutput,
 } from "@/components/TerminalComponent";
 import { ConflictEditor } from "@/components/ConflictEditor";
+import { ConfirmButton } from "@/components/confirm-button";
+import { SavedSessions } from "@/components/saved-sessions";
 import { GoalBar } from "@/components/GoalBar";
 import { GitGraphComponent } from "@/components/GitGraphComponent";
 import { type GitState, createEmptyGitState } from "@/lib/gitState";
@@ -76,11 +78,20 @@ export default function GitVisualizerPage() {
   const [sessionStatus, setSessionStatus] = useState<string | null>(null);
   const [lessonStart, setLessonStart] = useState<GitState | null>(null);
   const [lessonRun, setLessonRun] = useState(0);
+  const [isSessionsOpen, setIsSessionsOpen] = useState(false);
+  // True once the visitor has changed the sandbox themselves (not a demo)
+  const [hasOwnWork, setHasOwnWork] = useState(false);
+  // A menu choice waiting for "yes, clear my work"
+  const [pendingChoice, setPendingChoice] = useState<string | null>(null);
 
   const { user, isSignedIn, refresh } = useAppUser();
   const sessionTrackedRef = useRef(false);
 
   const demoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const typingRef = useRef<NodeJS.Timeout | null>(null);
+  const openedFromLinkRef = useRef(false);
+  // Goes up on every stop, so a stopped run can tell it must not carry on
+  const demoRunRef = useRef(0);
   const demoModeRef = useRef(demoMode);
   const spaceResolveRef = useRef<null | (() => void)>(null);
   const exportStatusTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -198,38 +209,42 @@ export default function GitVisualizerPage() {
     }
   };
 
-  const loadLatestSession = async () => {
-    if (!user?.isPro) {
-      setSessionStatus("Pro required to load sessions");
-      return;
-    }
+  const loadSession = async (id: string) => {
+    setIsSessionsOpen(false);
 
-    const listResponse = await fetch("/api/sessions");
-    const listData = (await listResponse.json()) as {
-      sessions?: Array<{ id: string; name: string }>;
-    };
+    const response = await fetch(`/api/sessions/${id}`).catch(() => null);
+    const data = response?.ok
+      ? ((await response.json()) as {
+          session?: { gitState: unknown; name: string };
+        })
+      : null;
 
-    const latest = listData.sessions?.[0];
-    if (!latest) {
-      setSessionStatus("No saved sessions yet");
-      return;
-    }
-
-    const detailResponse = await fetch(`/api/sessions/${latest.id}`);
-    const detailData = (await detailResponse.json()) as {
-      session?: { gitState: unknown; name: string };
-    };
-
-    if (!detailResponse.ok || !detailData.session) {
+    if (!data?.session) {
       setSessionStatus("Could not load session");
       return;
     }
 
+    demoRunRef.current += 1;
+    stopTyping();
+    setDemoMode(false);
     if (lesson) setSelectedDemo("merge");
-    setGitState(deserializeGitState(detailData.session.gitState));
-    setSessionStatus(`Loaded "${detailData.session.name}"`);
+    setSelectedCommitId(null);
+    setPendingChoice(null);
+    setHasOwnWork(false);
+    setGitState(deserializeGitState(data.session.gitState));
+    setSessionStatus(`Loaded "${data.session.name}"`);
     terminalRef.current?.clearHistory?.();
   };
+
+  // "Open" on the profile page links here with ?session=<id>
+  useEffect(() => {
+    if (!user?.isPro || openedFromLinkRef.current) return;
+    openedFromLinkRef.current = true;
+    const id = new URLSearchParams(window.location.search).get("session");
+    if (!id) return;
+    window.history.replaceState(null, "", "/git-visualizer");
+    void loadSession(id);
+  }, [user?.isPro]);
 
   const checkQuests = useCallback(
     (newState: GitState, previousState: GitState) => {
@@ -292,6 +307,7 @@ export default function GitVisualizerPage() {
     setLastCommand(command);
     setLastOutput(result.message);
     if (result.newState) {
+      setHasOwnWork(true);
       setGitState(result.newState);
       checkGoals(result.newState, gitState);
     }
@@ -474,21 +490,18 @@ export default function GitVisualizerPage() {
 
     // Update git state if command succeeded
     if (result.newState) {
+      if (!isDemoPlayback) setHasOwnWork(true);
       setGitState(result.newState);
       checkGoals(result.newState, gitState);
     }
 
+    // Not awaited: the terminal must not wait for the network
     if (isSignedIn && !isDemoPlayback) {
-      try {
-        await fetch("/api/user/stats/event", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "command" }),
-        });
-        void refresh();
-      } catch {
-        // Non-blocking stats update
-      }
+      void fetch("/api/user/stats/event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "command" }),
+      }).catch(() => {});
     }
 
     return {
@@ -532,15 +545,18 @@ export default function GitVisualizerPage() {
   const typeCommand = async (command: string): Promise<void> => {
     return new Promise((resolve) => {
       let index = 0;
+      // Stopping the demo clears this, and the promise is then left unsettled
       const typeInterval = setInterval(() => {
         if (index <= command.length) {
           terminalRef.current?.setInput?.(command.substring(0, index));
           index++;
         } else {
           clearInterval(typeInterval);
+          typingRef.current = null;
           resolve();
         }
       }, graphConfig.TYPING_DELAY);
+      typingRef.current = typeInterval;
     });
   };
 
@@ -553,29 +569,33 @@ export default function GitVisualizerPage() {
       return;
     }
 
+    const run = demoRunRef.current;
+    const stopped = () => demoRunRef.current !== run;
+
     if (commandIndex === 0 && settings.INITIAL_DEMO_DELAY > 0) {
       await new Promise((resolve) =>
         setTimeout(resolve, settings.INITIAL_DEMO_DELAY),
       );
+      if (stopped()) return;
     }
 
     const command = demoCommands[commandIndex];
 
     if (settings.DEMO_STEP_ON_SPACE) {
       await waitForSpace();
-      if (!demoModeRef.current) return;
+      if (stopped()) return;
     }
 
     await typeCommand(command);
 
     if (settings.DEMO_STEP_ON_SPACE) {
       await waitForSpace();
-      if (!demoModeRef.current) return;
+      if (stopped()) return;
     } else {
       await new Promise((resolve) =>
         setTimeout(resolve, graphConfig.COMMAND_DELAY),
       );
-      if (!demoModeRef.current) return;
+      if (stopped()) return;
     }
 
     terminalRef.current?.executeCurrentInput?.();
@@ -636,8 +656,18 @@ export default function GitVisualizerPage() {
     setDemoMode(true);
   };
 
+  /** Drop a half-typed demo command. */
+  const stopTyping = () => {
+    if (!typingRef.current) return;
+    clearInterval(typingRef.current);
+    typingRef.current = null;
+    terminalRef.current?.setInput?.("");
+  };
+
   const stopDemo = () => {
     playPop();
+    demoRunRef.current += 1;
+    stopTyping();
     setDemoMode(false);
     if (demoTimeoutRef.current) {
       clearTimeout(demoTimeoutRef.current);
@@ -653,11 +683,22 @@ export default function GitVisualizerPage() {
     setLessonStart(start);
     setLessonRun((run) => run + 1);
     setNewlyUnlockedQuest(null);
+    setPendingChoice(null);
+    setHasOwnWork(false);
     setGitState(start ?? createEmptyGitState());
     setDemoIndex(0);
     setSelectedCommitId(null);
     terminalRef.current?.clearHistory?.();
   };
+
+  const chooseFromMenu = (value: string) => {
+    setSelectedDemo(value);
+    resetGit(value);
+  };
+
+  // Whether there is anything on screen that would be lost
+  const hasWork =
+    gitState.commits.size > 0 || Object.keys(gitState.workdir ?? {}).length > 0;
 
   const applyGraphLayout = (layout: "presentation" | "compact") => {
     playPop();
@@ -679,8 +720,8 @@ export default function GitVisualizerPage() {
             label="Demo or lesson"
             value={selectedDemo}
             onChange={(value) => {
-              setSelectedDemo(value);
-              resetGit(value);
+              if (hasOwnWork) setPendingChoice(value);
+              else chooseFromMenu(value);
             }}
             options={DEMO_OPTIONS}
           />
@@ -695,15 +736,16 @@ export default function GitVisualizerPage() {
             {demoMode ? "Stop demo" : "Play demo"}
           </Button>
         ) : null}
-        <Button
-          type="button"
+        <ConfirmButton
           variant="ghost"
           size="sm"
-          onClick={() => resetGit()}
+          needsConfirm={hasWork}
+          confirmLabel="Clear everything?"
+          onConfirm={() => resetGit()}
         >
           <RotateCcw aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Reset</span>
-        </Button>
+        </ConfirmButton>
         <Button
           type="button"
           variant="ghost"
@@ -728,7 +770,7 @@ export default function GitVisualizerPage() {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => void loadLatestSession()}
+              onClick={() => setIsSessionsOpen(true)}
             >
               <FolderOpen aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Load</span>
@@ -759,6 +801,38 @@ export default function GitVisualizerPage() {
             </Button>
           </output>
         )}
+
+        {pendingChoice ? (
+          <div
+            role="alert"
+            className="card-chai flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2"
+          >
+            <p className="text-sm">
+              Open "
+              {DEMO_OPTIONS.find((option) => option.key === pendingChoice)
+                ?.label ?? pendingChoice}
+              "? This clears your current work.
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => chooseFromMenu(pendingChoice)}
+              >
+                Clear and open
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setPendingChoice(null)}
+              >
+                Keep my work
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {lesson ? (
           <GoalBar
@@ -858,6 +932,15 @@ export default function GitVisualizerPage() {
         chatUsed={user?.limits.chatMessagesToday}
         onChatSent={() => void refresh()}
       />
+
+      <Drawer open={isSessionsOpen} onOpenChange={setIsSessionsOpen}>
+        <DrawerContent title="Saved sessions">
+          <SavedSessions
+            confirmOpen={hasWork}
+            onOpen={(id) => void loadSession(id)}
+          />
+        </DrawerContent>
+      </Drawer>
 
       <Drawer open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
         <DrawerContent title="Graph settings">

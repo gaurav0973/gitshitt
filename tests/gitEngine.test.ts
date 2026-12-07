@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { indiaDay, startOfIndiaDay } from "../src/lib/day";
 import { DEMOS } from "../src/lib/demoCommands";
 import { LESSONS, startLesson } from "../src/lib/lessons";
 import { mergeText, resolveMarkers } from "../src/lib/lineMerge";
@@ -36,6 +37,113 @@ const history = (state: GitState, branch: string): string[] => {
   }
   return messages;
 };
+
+test("git reset without a mode unstages and keeps the files", () => {
+  const start = run([
+    'echo "a" > a.txt',
+    "git add .",
+    "git commit -m one",
+    'echo "b" > a.txt',
+    "git add .",
+    "git commit -m two",
+  ]);
+  const after = run(["git reset HEAD~1"], start);
+
+  assert.deepEqual(history(after, "main"), ["one"]);
+  assert.equal(after.index?.["a.txt"], "a");
+  assert.equal(after.workdir?.["a.txt"], "b");
+
+  const unstaged = run(['echo "c" > a.txt', "git add .", "git reset"], after);
+  assert.equal(unstaged.index?.["a.txt"], "a");
+  assert.equal(unstaged.workdir?.["a.txt"], "c");
+});
+
+test("help and git init succeed; checking out a commit explains why not", () => {
+  const state = run(["git init", "git commit -m one", "git commit -m two"]);
+  assert.ok(exec(state, "help").success);
+
+  const result = exec(state, "git checkout HEAD~1");
+  assert.equal(result.success, false);
+  assert.match(result.message, /git checkout -b <name> HEAD~1/);
+});
+
+test("a new day starts at midnight in India", () => {
+  const before = new Date("2026-03-01T18:29:00Z");
+  const after = new Date("2026-03-01T18:30:00Z");
+
+  assert.equal(indiaDay(after) - indiaDay(before), 1);
+  assert.equal(startOfIndiaDay(after).toISOString(), after.toISOString());
+});
+
+const TWO_VERSIONS = [
+  'echo "a" > a.txt',
+  "git add .",
+  "git commit -m one",
+  'echo "b" > a.txt',
+];
+
+test("git restore undoes edits, and --staged only unstages", () => {
+  const edited = run([...TWO_VERSIONS, 'echo "new" > new.txt']);
+  const restored = run(["git restore ."], edited);
+  assert.equal(restored.workdir?.["a.txt"], "a");
+  assert.equal(restored.workdir?.["new.txt"], "new");
+
+  const unstaged = run(["git add .", "git restore --staged ."], edited);
+  assert.equal(unstaged.index?.["a.txt"], "a");
+  assert.equal(unstaged.index?.["new.txt"], undefined);
+  assert.equal(unstaged.workdir?.["a.txt"], "b");
+
+  assert.equal(exec(edited, "git restore new.txt").success, false);
+});
+
+test("git commit --amend replaces the last commit and keeps its parent", () => {
+  const before = run([...TWO_VERSIONS, "git add .", "git commit -m two"]);
+  const old = head(before, "main");
+  const after = run(
+    ['echo "c" > a.txt', "git add .", "git commit --amend --no-edit"],
+    before,
+  );
+
+  assert.deepEqual(history(after, "main"), ["two", "one"]);
+  assert.notEqual(head(after, "main"), old);
+  assert.equal(after.commits.has(old), false);
+  assert.equal(after.commits.get(after.HEAD)?.files?.["a.txt"], "c");
+  assert.match(after.reflog?.[0].action ?? "", /^commit \(amend\)/);
+
+  const renamed = run(['git commit --amend -m "better"'], after);
+  assert.deepEqual(history(renamed, "main"), ["better", "one"]);
+  // The reflog still finds the commit that was replaced
+  assert.deepEqual(history(run([`git reset --hard ${old}`], renamed), "main"), [
+    "two",
+    "one",
+  ]);
+
+  assert.equal(
+    exec(createEmptyGitState(), "git commit --amend").success,
+    false,
+  );
+});
+
+test("git branch -m renames a branch but never main", () => {
+  const state = run([
+    "git commit -m base",
+    "git checkout -b featrue",
+    "git commit -m work",
+  ]);
+  const after = run(["git branch -m feature"], state);
+
+  assert.equal(after.currentBranch, "feature");
+  assert.equal(after.branches.has("featrue"), false);
+  assert.deepEqual(history(after, "feature"), ["work", "base"]);
+  assert.equal(after.commits.get(after.HEAD)?.branch, "feature");
+  assert.deepEqual(after.reflog, state.reflog);
+
+  assert.equal(exec(after, "git branch -m main trunk").success, false);
+  assert.equal(exec(after, "git branch -M main").success, false);
+  assert.ok(
+    exec(run(["git checkout main"], after), "git branch -M main").success,
+  );
+});
 
 const DIVERGED = [
   "git commit -m base",

@@ -55,5 +55,16 @@ export function useAppUser() {
     void refresh();
   }, [isLoaded, refresh]);
 
-  return { user, loading, error, refresh, isSignedIn, isLoaded };
+  // Also true before the first request starts, so pages do not briefly
+  // treat a signed-in user as signed out
+  const pending = !isLoaded || Boolean(isSignedIn && !user && !error);
+
+  return {
+    user,
+    loading: loading || pending,
+    error,
+    refresh,
+    isSignedIn,
+    isLoaded,
+  };
 }

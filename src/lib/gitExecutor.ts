@@ -9,6 +9,7 @@ import { executeAdd } from "./gitExecutor/executeAdd";
 import { executeBranch } from "./gitExecutor/executeBranch";
 import { executeBranchDelete } from "./gitExecutor/executeBranchDelete";
 import { executeBranchList } from "./gitExecutor/executeBranchList";
+import { executeBranchRename } from "./gitExecutor/executeBranchRename";
 import { executeCheckout } from "./gitExecutor/executeCheckout";
 import { executeCommit } from "./gitExecutor/executeCommit";
 import { executeLog } from "./gitExecutor/executeLog";
@@ -18,10 +19,12 @@ import { executePick } from "./gitExecutor/executePick";
 import { executePull } from "./gitExecutor/executePull";
 import { executeRebase } from "./gitExecutor/executeRebase";
 import { executeReset } from "./gitExecutor/executeReset";
+import { executeRestore } from "./gitExecutor/executeRestore";
 import { executeStash } from "./gitExecutor/executeStash";
 import { executeSquash } from "./gitExecutor/executeSquash";
 import { executeStatus } from "./gitExecutor/executeStatus";
 import { executeTag } from "./gitExecutor/executeTag";
+import { resolveRef } from "./gitExecutor/refs";
 import type { ExecutionResult } from "./gitExecutor/types";
 
 export type { ExecutionResult } from "./gitExecutor/types";
@@ -36,6 +39,11 @@ export function executeCommand(
 ): ExecutionResult {
   // Preserve signature for existing call sites
   void p0;
+
+  const detached = detachedCheckoutHint(command, currentState);
+  if (detached) {
+    return { success: false, message: detached };
+  }
 
   // Validate command first
   const validation = validateCommand(
@@ -73,6 +81,25 @@ export function executeCommand(
   }
 }
 
+/** git checkout <commit> would detach HEAD, which the sandbox cannot show. */
+function detachedCheckoutHint(
+  command: ParsedCommand,
+  state: GitState,
+): string | null {
+  const name = command.branchName;
+  if (
+    (command.type !== "checkout" && command.type !== "switch") ||
+    command.createBranch ||
+    !name ||
+    state.branches.has(name) ||
+    !resolveRef(state, name)
+  ) {
+    return null;
+  }
+  return `This sandbox can't check out a commit directly (detached HEAD).
+Make a branch there instead: git checkout -b <name> ${name}`;
+}
+
 /** Note every move of HEAD, so that git reflog can find old commits. */
 function recordReflog(
   command: ParsedCommand,
@@ -80,7 +107,9 @@ function recordReflog(
   result: ExecutionResult,
 ): ExecutionResult {
   const after = result.newState;
+  // A rename changes the branch name but does not move HEAD
   if (
+    command.type === "branch-rename" ||
     !after?.HEAD ||
     (after.HEAD === before.HEAD && after.currentBranch === before.currentBranch)
   ) {
@@ -89,7 +118,8 @@ function recordReflog(
 
   let action = command.rawInput.trim().replace(/^git\s+/i, "");
   if (command.type === "commit") {
-    action = `commit: ${after.commits.get(after.HEAD)?.message ?? ""}`;
+    const kind = command.amend ? "commit (amend)" : "commit";
+    action = `${kind}: ${after.commits.get(after.HEAD)?.message ?? ""}`;
   } else if (after.currentBranch !== before.currentBranch) {
     action = `checkout: moving from ${before.currentBranch} to ${after.currentBranch}`;
   }
@@ -114,6 +144,10 @@ function dispatch(
       return executeBranch(command, currentState);
     case "branch-delete":
       return executeBranchDelete(command, currentState);
+    case "branch-rename":
+      return executeBranchRename(command, currentState);
+    case "restore":
+      return executeRestore(command, currentState);
     case "checkout":
       return executeCheckout(command, currentState);
     case "switch":

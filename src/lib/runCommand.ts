@@ -22,6 +22,12 @@ function withWorkdir(
   return { success: true, message, newState };
 }
 
+const HELP = `Git: add, commit (--amend), status, log, branch (-m, -d), checkout,
+  switch, merge, rebase, squash, reset, restore, revert, cherry-pick,
+  stash, reflog, tag, pull
+Files: ls, cat <file>, touch <file>, rm <file>, echo "text" > file
+Other: teammate "message" (then git pull), clear, help`;
+
 /** The few shell commands needed to create changes for git to see. */
 function runShellCommand(
   input: string,
@@ -86,6 +92,15 @@ function runShellCommand(
 
 export function runCommand(input: string, state: GitState): ExecutionResult {
   const trimmed = input.trim();
+  if (trimmed === "help" || trimmed === "git help") {
+    return { success: true, message: HELP };
+  }
+  if (trimmed === "git init") {
+    return {
+      success: true,
+      message: "Nothing to do: this sandbox is already a Git repository.",
+    };
+  }
   const shell = runShellCommand(trimmed, state);
   if (shell) return shell;
 

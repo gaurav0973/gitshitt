@@ -3,12 +3,14 @@ import type { CommandResult } from "../types";
 /**
  * Parses 'commit' command
  * Formats: git commit -m "message" | git commit "message" | git commit -m "message" -b <branch>
+ * | git commit --amend [-m "message" | --no-edit]
  */
 export function parseCommit(parts: string[], rawInput: string): CommandResult {
   const messages: string[] = [];
   const words: string[] = [];
   let branchName: string | undefined;
   let all = false;
+  let amend = false;
 
   for (let i = 1; i < parts.length; i++) {
     const part = parts[i];
@@ -19,6 +21,10 @@ export function parseCommit(parts: string[], rawInput: string): CommandResult {
       if (parts[i + 1] !== undefined) messages.push(parts[++i]);
     } else if (part.startsWith("--message=")) {
       messages.push(part.slice("--message=".length));
+    } else if (part === "--amend") {
+      amend = true;
+    } else if (part === "--no-edit") {
+      // Amending without -m already keeps the old message
     } else if (part === "-b") {
       branchName = parts[++i];
     } else if (part === "-a" || part === "--all") {
@@ -43,6 +49,7 @@ export function parseCommit(parts: string[], rawInput: string): CommandResult {
     message,
     branchName,
     all,
+    amend,
     rawInput,
   };
 }

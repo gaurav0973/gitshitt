@@ -64,32 +64,33 @@ export function parseSquash(parts: string[], rawInput: string): CommandResult {
 
 /**
  * Parses 'reset' command
- * Formats: git reset --hard HEAD~1 | git reset --soft HEAD
+ * Formats: git reset [--hard|--soft|--mixed] [target]
+ * Without a mode it is --mixed; without a target it is HEAD.
  */
 export function parseReset(parts: string[], rawInput: string): CommandResult {
-  if (parts.length < 3) {
+  const args = parts.slice(1);
+  const flag = args[0]?.startsWith("-") ? args.shift() : "--mixed";
+
+  if (flag !== "--hard" && flag !== "--soft" && flag !== "--mixed") {
     return {
       error: true,
-      message: "Reset requires mode and target (e.g. git reset --hard HEAD~1)",
+      message: "Reset mode must be --hard, --soft or --mixed",
       rawInput,
     };
   }
 
-  const mode = parts[1];
-  const target = parts[2];
-
-  if (mode !== "--hard" && mode !== "--soft") {
+  if (args.length > 1) {
     return {
       error: true,
-      message: "Reset mode must be --hard or --soft",
+      message: "Use git reset [--hard|--soft] <commit>",
       rawInput,
     };
   }
 
   return {
     type: "reset",
-    resetMode: mode,
-    resetTarget: target,
+    resetMode: flag,
+    resetTarget: args[0] ?? "HEAD",
     rawInput,
   };
 }

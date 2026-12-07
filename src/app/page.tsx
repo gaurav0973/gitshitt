@@ -1,10 +1,7 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { Backdrop } from "@/components/backdrop";
 import { Brand } from "@/components/brand";
 import { Footer } from "@/components/footer";
@@ -29,7 +26,6 @@ const PRO_FEATURES = [
   "Visual merge conflict editor",
   "Save and resume your sessions",
   "100 AI tutor messages a day",
-  "Priority feature requests",
 ];
 
 const FEATURES = [
@@ -78,23 +74,6 @@ function stillForReducedMotion(video: HTMLVideoElement | null) {
 }
 
 export default function HomePage() {
-  const { isSignedIn, isLoaded } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isLoaded && isSignedIn) {
-      router.replace("/git-visualizer");
-    }
-  }, [isLoaded, isSignedIn, router]);
-
-  if (!isLoaded || isSignedIn) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen">
       <Backdrop />

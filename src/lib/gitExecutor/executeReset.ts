@@ -7,7 +7,7 @@ import { resolveRef, restoreCommits } from "./refs";
 import type { ExecutionResult } from "./types";
 
 /**
- * Execute: git reset --hard|--soft <commit>
+ * Execute: git reset --hard|--soft|--mixed <commit>
  */
 export function executeReset(
   command: ParsedCommand,
@@ -54,6 +54,12 @@ export function executeReset(
   restoreCommits(newState, nextHeadId);
   branchToMove.headCommitId = nextHeadId;
   newState.HEAD = nextHeadId;
+
+  // --mixed (the default) unstages: files on disk are left as they are
+  if (mode === "--mixed") {
+    newState.pendingSquash = null;
+    newState.index = treeOf(newState, nextHeadId);
+  }
 
   if (mode === "--hard") {
     newState.pendingSquash = null;
