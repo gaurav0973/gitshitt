@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PrimaryButton } from "@/components/playful/buttons";
+import { Button } from "@/components/ui/button";
 
 export function PaymentCheckoutButton() {
   const [loading, setLoading] = useState(false);
@@ -33,16 +33,20 @@ export function PaymentCheckoutButton() {
 
   return (
     <div className="w-full">
-      <PrimaryButton
+      <Button
         type="button"
+        variant="solid"
         onClick={handleCheckout}
         disabled={loading}
-        className="mt-8 w-full justify-center"
+        className="mt-8 w-full"
       >
         {loading ? "Starting checkout…" : "Pay ₹149 securely"}
-      </PrimaryButton>
+      </Button>
       {error ? (
-        <p className="mt-3 text-center text-xs font-semibold text-red-600">
+        <p
+          role="alert"
+          className="mt-3 text-center text-xs text-red-700 dark:text-red-400"
+        >
           {error}
         </p>
       ) : null}

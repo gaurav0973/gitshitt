@@ -36,27 +36,26 @@ class GitGraphConfig {
 
   // Branch colors - cycling palette for different branches
   readonly BRANCH_COLORS = [
-    "#8B5CF6",
-    "#F472B6",
-    "#34D399",
-    "#FBBF24",
-    "#64748B",
-    "#6366F1",
+    "var(--graph-2)",
+    "var(--graph-3)",
+    "var(--graph-4)",
+    "var(--graph-5)",
+    "var(--graph-6)",
   ];
 
-  readonly ACTIVE_BRANCH_COLOR = "#8B5CF6";
-  readonly TAG_COLOR = "#FBBF24";
-  readonly TEXT_BG_COLOR = "#FFFDF5";
+  readonly ACTIVE_BRANCH_COLOR = "var(--graph-main)";
+  readonly TAG_COLOR = "var(--graph-4)";
+  readonly TEXT_BG_COLOR = "var(--card)";
   readonly TEXT_BG_OPACITY = 1;
-  readonly EDGE_COLOR = "#CBD5E1";
+  readonly EDGE_COLOR = "var(--graph-6)";
   readonly EDGE_WIDTH = 4;
 
-  readonly COMMIT_HEAD_COLOR = "#FBBF24";
-  readonly COMMIT_HEAD_STROKE = "#1E293B";
-  readonly COMMIT_MAIN_BRANCH_COLOR = "#8B5CF6";
-  readonly COMMIT_MAIN_BRANCH_STROKE = "#1E293B";
-  readonly COMMIT_FEATURE_BRANCH_COLOR = "#F472B6";
-  readonly COMMIT_FEATURE_BRANCH_STROKE = "#1E293B";
+  readonly COMMIT_HEAD_COLOR = "var(--foreground)";
+  readonly COMMIT_HEAD_STROKE = "var(--graph-main)";
+  readonly COMMIT_MAIN_BRANCH_COLOR = "var(--graph-main)";
+  readonly COMMIT_MAIN_BRANCH_STROKE = "var(--graph-main)";
+  readonly COMMIT_FEATURE_BRANCH_COLOR = "var(--graph-2)";
+  readonly COMMIT_FEATURE_BRANCH_STROKE = "var(--graph-2)";
 
   // Main branch name
   readonly MAIN_BRANCH_NAME = "main"; // Name of the main branch
@@ -64,8 +63,8 @@ class GitGraphConfig {
   // Merge type indicators
   readonly MERGE_TYPE: "merge" | "rebase" = "merge"; // Type of merge to create (squash merges do not create labeled commits)
   readonly SHOW_MERGE_TYPE_LABELS = true; // Show labels for merge/rebase commits
-  readonly MERGE_TYPE_LABEL_COLOR = "#F472B6";
-  readonly REBASE_TYPE_LABEL_COLOR = "#8B5CF6";
+  readonly MERGE_TYPE_LABEL_COLOR = "var(--graph-2)";
+  readonly REBASE_TYPE_LABEL_COLOR = "var(--graph-3)";
 
   readonly TYPING_DELAY = 0; // ms per character
   readonly COMMAND_DELAY = 250; // ms before executing command after typing

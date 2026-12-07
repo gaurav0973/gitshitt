@@ -1,6 +1,6 @@
 /**
  * Web Audio API synthesizer for tactile, toy-like sound effects.
- * No external sound files needed — pure synthesizers designed for a physical soft clay feel!
+ * No external sound files needed: pure synthesizers designed for a physical soft clay feel!
  */
 
 let audioCtx: AudioContext | null = null;

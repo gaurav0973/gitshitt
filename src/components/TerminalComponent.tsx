@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useEffect } from "react";
-import { PrimaryButton } from "@/components/playful/buttons";
+import { Button } from "@/components/ui/button";
 
 export interface TerminalOutput {
   type: "command" | "success" | "error" | "info";
@@ -17,16 +17,17 @@ export interface TerminalProps {
   refocusOnEnter?: boolean;
 }
 
+// The terminal stays dark in both themes, so these do not change
 const TERMINAL_COLORS = {
-  command: "#34D399",
-  error: "#F87171",
-  info: "#FBBF24",
-  branch: "#A78BFA",
-  hash: "#FBBF24",
-  message: "#F472B6",
-  muted: "#CBD5E1",
-  body: "#E2E8F0",
-  merge: "#67E8F9",
+  command: "#4ade80",
+  error: "#f87171",
+  info: "#facc15",
+  branch: "#c084fc",
+  hash: "#fde047",
+  message: "#f5f5f5",
+  muted: "#a3a3a3",
+  body: "#e5e5e5",
+  merge: "#86efac",
 } as const;
 
 function colorizeOutputLine(
@@ -233,17 +234,15 @@ export const TerminalComponent = React.forwardRef<
     };
 
     return (
-      <div className="terminal-sticker">
-        <div className="terminal-sticker-header">
-          <span className="size-2.5 rounded-full bg-[#EF4444]" />
-          <span className="size-2.5 rounded-full bg-[#FBBF24]" />
-          <span className="size-2.5 rounded-full bg-[#34D399]" />
-        </div>
+      <div className="flex h-full flex-col overflow-hidden rounded-xl border border-card-edge-hover bg-neutral-950">
+        <p className="border-b border-white/10 px-4 py-2 text-xs text-neutral-400">
+          Terminal
+        </p>
 
-        <div className="terminal-sticker-body flex flex-col text-slate-200">
+        <div className="flex min-h-0 flex-1 flex-col text-neutral-200">
           <div className="flex-1 space-y-1.5 overflow-y-auto px-4 py-3">
             {helpText && history.length === 0 && (
-              <p className="text-sm leading-relaxed text-slate-300">
+              <p className="text-sm leading-relaxed text-neutral-400">
                 {helpText}
               </p>
             )}
@@ -263,29 +262,31 @@ export const TerminalComponent = React.forwardRef<
             onSubmit={handleCommandSubmit}
             className="flex items-center gap-2 border-t border-white/10 px-3 py-2.5"
           >
-            <span className="font-mono text-sm font-bold text-[#34D399]">
+            <span className="font-mono text-sm font-semibold text-green-400">
               $
             </span>
             <input
               ref={inputRef}
               type="text"
+              aria-label="Git command"
               value={currentCommand}
               onChange={(e) => setCurrentCommand(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
               disabled={isLoading}
-              className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#172033] px-3 py-2 font-mono text-sm text-white placeholder:text-slate-400 outline-none focus:border-accent disabled:opacity-50"
+              className="min-w-0 flex-1 rounded-md border border-white/10 bg-black px-3 py-2 font-mono text-sm text-white outline-none placeholder:text-neutral-500 focus-visible:border-white/30 disabled:opacity-50"
               style={{ fontSize }}
               // biome-ignore lint/a11y/noAutofocus: terminal should focus on load
               autoFocus
             />
-            <PrimaryButton
+            <Button
               type="submit"
+              size="sm"
               disabled={isLoading || !currentCommand.trim()}
-              className="px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+              className="bg-neutral-200 text-neutral-900 hover:bg-white"
             >
               {isLoading ? "..." : "Enter"}
-            </PrimaryButton>
+            </Button>
           </form>
         </div>
       </div>

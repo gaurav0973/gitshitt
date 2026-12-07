@@ -36,9 +36,12 @@ import {
   playBoing,
   playSuccess,
 } from "@/lib/audioFx";
-import { VisualizerHeader } from "@/components/playful/nav";
-import { ConceptIntuitionFab } from "@/components/playful/concept-drawer";
-import { PillTab, SecondaryButton } from "@/components/playful/buttons";
+import { VisualizerHeader } from "@/components/visualizer-header";
+import { ConceptIntuitionFab } from "@/components/concept-drawer";
+import { Backdrop } from "@/components/backdrop";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent } from "@/components/ui/drawer";
+import { Segmented } from "@/components/ui/segmented";
 import { deepCloneGitState } from "@/lib/gitExecutor/deepCloneGitState";
 import {
   deserializeGitState,
@@ -239,6 +242,7 @@ export default function GitVisualizerPage() {
             setNewlyUnlockedQuest(quest);
             playSuccess();
             confetti({
+              disableForReducedMotion: true,
               particleCount: 65,
               spread: 70,
               origin: { y: 0.4 },
@@ -263,7 +267,12 @@ export default function GitVisualizerPage() {
       lesson.isComplete(newState, lessonStart)
     ) {
       playSuccess();
-      confetti({ particleCount: 65, spread: 70, origin: { y: 0.4 } });
+      confetti({
+        disableForReducedMotion: true,
+        particleCount: 65,
+        spread: 70,
+        origin: { y: 0.4 },
+      });
     }
   };
 
@@ -400,28 +409,28 @@ export default function GitVisualizerPage() {
   };
 
   const DEMO_OPTIONS: GroupedSelectOption[] = [
-    { key: "lessons-title", label: "Rescue Lessons", isGroupTitle: true },
+    { key: "lessons-title", label: "Rescue lessons", isGroupTitle: true },
     ...LESSONS.map((l) => ({ key: `lesson:${l.id}`, label: l.title })),
     { key: "sep-0", label: "", isSeparator: true },
-    { key: "merges-title", label: "Basic Merges", isGroupTitle: true },
-    { key: "merge", label: "Simple Merge" },
-    { key: "fast_forward_merge", label: "Fast-Forward Merge" },
-    { key: "regular_merge", label: "Regular Merge Commit" },
-    { key: "squash_merge", label: "Squash Merge (--squash)" },
+    { key: "merges-title", label: "Basic merges", isGroupTitle: true },
+    { key: "merge", label: "Simple merge" },
+    { key: "fast_forward_merge", label: "Fast-forward merge" },
+    { key: "regular_merge", label: "Regular merge commit" },
+    { key: "squash_merge", label: "Squash merge (--squash)" },
     { key: "sep-1", label: "", isSeparator: true },
     {
       key: "complex-merges-title",
-      label: "Complex Merges",
+      label: "Complex merges",
       isGroupTitle: true,
     },
-    { key: "merge_2", label: "Multiple Merges" },
-    { key: "merge_flow", label: "Merge Flow" },
-    { key: "merge_flow_6", label: "Merge Flow (6 Branches)" },
-    { key: "merge_flow_7", label: "Merge Flow (Varied)" },
-    { key: "merge_conflict", label: "Merge Conflict" },
+    { key: "merge_2", label: "Multiple merges" },
+    { key: "merge_flow", label: "Merge flow" },
+    { key: "merge_flow_6", label: "Merge flow (6 branches)" },
+    { key: "merge_flow_7", label: "Merge flow (varied)" },
+    { key: "merge_conflict", label: "Merge conflict" },
     { key: "sep-2", label: "", isSeparator: true },
-    { key: "other-title", label: "Other Operations", isGroupTitle: true },
-    { key: "branching_2", label: "Simple Branching" },
+    { key: "other-title", label: "Other operations", isGroupTitle: true },
+    { key: "branching_2", label: "Simple branching" },
     { key: "rebasing", label: "Rebase" },
     { key: "tagging", label: "Tagging" },
     { key: "resetting", label: "Reset" },
@@ -657,93 +666,98 @@ export default function GitVisualizerPage() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh flex-col overflow-clip">
+      <Backdrop />
       <VisualizerHeader
         isPro={user?.isPro ?? false}
         isSignedIn={Boolean(isSignedIn)}
         branchName={gitState.currentBranch}
         statusMessage={sessionStatus}
       >
-        <div className="w-32 shrink-0 sm:w-40 md:w-48">
+        <div className="w-36 max-w-full sm:w-48">
           <GroupedSelect
+            label="Demo or lesson"
             value={selectedDemo}
             onChange={(value) => {
               setSelectedDemo(value);
               resetGit(value);
             }}
             options={DEMO_OPTIONS}
-            className="w-full text-xs"
           />
         </div>
-        {(DEMOS[selectedDemo as DemoType]?.length ?? 0) > 0 &&
-          (!demoMode ? (
-            <SecondaryButton
-              onClick={startDemo}
-              className="shrink-0 px-2.5 py-1.5 text-xs sm:px-3"
-            >
-              Play demo
-            </SecondaryButton>
-          ) : (
-            <SecondaryButton
-              onClick={stopDemo}
-              className="shrink-0 px-2.5 py-1.5 text-xs sm:px-3"
-            >
-              Stop demo
-            </SecondaryButton>
-          ))}
-        <SecondaryButton
+        {(DEMOS[selectedDemo as DemoType]?.length ?? 0) > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={demoMode ? stopDemo : startDemo}
+          >
+            {demoMode ? "Stop demo" : "Play demo"}
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => resetGit()}
-          className="shrink-0 px-2.5 py-1.5 text-xs sm:px-3"
         >
-          <RotateCcw size={14} />
-          <span className="hidden sm:inline">Reset</span>
-        </SecondaryButton>
-        <SecondaryButton
+          <RotateCcw aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Reset</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={toggleSettings}
-          className="shrink-0 px-2.5 py-1.5 text-xs sm:px-3"
         >
-          <Sliders size={14} />
-          <span className="hidden sm:inline">Settings</span>
-        </SecondaryButton>
+          <Sliders aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Settings</span>
+        </Button>
         {user?.isPro ? (
           <>
-            <SecondaryButton
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => void saveSession()}
-              className="shrink-0 px-2.5 py-1.5 text-xs sm:px-3"
             >
-              <Save size={14} />
-              <span className="hidden sm:inline">Save</span>
-            </SecondaryButton>
-            <SecondaryButton
+              <Save aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Save</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => void loadLatestSession()}
-              className="shrink-0 px-2.5 py-1.5 text-xs sm:px-3"
             >
-              <FolderOpen size={14} />
-              <span className="hidden sm:inline">Load</span>
-            </SecondaryButton>
+              <FolderOpen aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Load</span>
+            </Button>
           </>
         ) : null}
       </VisualizerHeader>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:p-3">
+      <main className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:p-3">
+        <h1 className="sr-only">Git visualizer</h1>
         {newlyUnlockedQuest && (
-          <div className="flex shrink-0 items-center justify-between rounded-xl border-2 border-foreground bg-tertiary px-3 py-2 shadow-pop">
+          <output className="card-chai flex shrink-0 items-center justify-between gap-3 px-3 py-2">
             <div>
-              <p className="text-sm font-bold">
+              <p className="text-sm font-semibold text-green-700 dark:text-green-400">
                 Goal complete: {newlyUnlockedQuest.title}
               </p>
               <p className="text-xs text-muted-foreground">
                 +{newlyUnlockedQuest.xp} XP · {newlyUnlockedQuest.subtitle}
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setNewlyUnlockedQuest(null)}
-              className="rounded-full border-2 border-foreground px-2.5 py-1 text-xs font-bold"
             >
               Close
-            </button>
-          </div>
+            </Button>
+          </output>
         )}
 
         {lesson ? (
@@ -772,7 +786,7 @@ export default function GitVisualizerPage() {
 
         <div
           className={cn(
-            "grid min-h-0 flex-1 grid-rows-2 gap-2 pb-16 sm:pb-4",
+            "grid min-h-0 flex-1 grid-rows-2 gap-2 pb-14",
             isStacked
               ? "grid-cols-1"
               : "grid-cols-1 lg:grid-cols-2 lg:grid-rows-1",
@@ -791,30 +805,23 @@ export default function GitVisualizerPage() {
 
           <div
             className={cn(
-              "graph-sticker min-h-0",
+              "card-chai flex min-h-0 flex-col overflow-hidden",
               isStacked ? "h-1/2" : "h-full",
             )}
           >
-            <div className="graph-sticker-header">
-              <span className="text-xs font-bold">
+            <div className="flex items-center justify-between gap-3 border-b border-card-edge px-3 py-2">
+              <h2 className="text-sm font-medium">
                 {gitState.merge ? "Conflict to resolve" : "Commit graph"}
-              </span>
-              <div className="flex items-center gap-1">
-                <PillTab
-                  active={graphLayout === "presentation"}
-                  onClick={() => applyGraphLayout("presentation")}
-                  className="px-3 py-1"
-                >
-                  Presentation
-                </PillTab>
-                <PillTab
-                  active={graphLayout === "compact"}
-                  onClick={() => applyGraphLayout("compact")}
-                  className="px-3 py-1"
-                >
-                  Compact
-                </PillTab>
-              </div>
+              </h2>
+              <Segmented
+                label="Graph layout"
+                value={graphLayout}
+                onChange={applyGraphLayout}
+                options={[
+                  { value: "presentation", label: "Presentation" },
+                  { value: "compact", label: "Compact" },
+                ]}
+              />
             </div>
             {gitState.merge ? (
               <div className="min-h-0 flex-1">
@@ -829,7 +836,7 @@ export default function GitVisualizerPage() {
                 />
               </div>
             ) : (
-              <div className="dot-grid min-h-0 flex-1">
+              <div className="min-h-0 flex-1">
                 <GitGraphComponent
                   gitState={gitState}
                   onCommitClick={setSelectedCommitId}
@@ -840,20 +847,9 @@ export default function GitVisualizerPage() {
                 />
               </div>
             )}
-            <div className="flex flex-wrap gap-3 border-t-2 border-border px-3 py-1.5 text-xs font-bold">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-accent" /> main
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-secondary" /> feature
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-tertiary" /> HEAD
-              </span>
-            </div>
           </div>
         </div>
-      </div>
+      </main>
 
       <ConceptIntuitionFab
         gitContext={gitContext}
@@ -863,85 +859,67 @@ export default function GitVisualizerPage() {
         onChatSent={() => void refresh()}
       />
 
-      {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-foreground/20">
-          <div className="flex h-full w-full max-w-sm flex-col overflow-y-auto border-l-2 border-foreground bg-card p-6 shadow-pop-lg">
-            <div className="flex items-center justify-between border-b-2 border-border pb-4">
-              <h2 className="font-heading text-lg font-bold">Graph settings</h2>
-              <button
-                type="button"
-                onClick={toggleSettings}
-                className="rounded-full border-2 border-foreground px-3 py-1 text-xs font-bold"
-              >
-                Close
-              </button>
+      <Drawer open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+        <DrawerContent title="Graph settings">
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">Presets</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {SETTINGS_PRESETS.map((preset) => (
+                <Button
+                  key={preset.key}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => applyPreset(preset.key)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
             </div>
+          </fieldset>
 
-            <div className="flex-1 space-y-6 py-4">
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider">
-                  Presets
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {SETTINGS_PRESETS.map((preset) => (
-                    <SecondaryButton
-                      key={preset.key}
-                      onClick={() => applyPreset(preset.key)}
-                      className="w-full py-2 text-xs"
-                    >
-                      {preset.label}
-                    </SecondaryButton>
-                  ))}
-                </div>
-              </div>
+          <fieldset className="space-y-4">
+            <legend className="mb-2 text-sm font-medium">
+              Dimensions and speeds
+            </legend>
+            {sliderSettings.map((item) => {
+              const value =
+                (settings[item.key as keyof GraphSettings] as number) ??
+                (defaultSettings[item.key as keyof GraphSettings] as number);
+              return (
+                <label key={item.key} className="block space-y-1">
+                  <span className="flex justify-between text-xs">
+                    <span>{item.label}</span>
+                    <span className="font-mono text-muted-foreground">
+                      {value}
+                    </span>
+                  </span>
+                  <input
+                    type="range"
+                    min={item.min}
+                    max={item.max}
+                    step={item.step}
+                    value={value}
+                    onChange={(e) =>
+                      updateSetting(
+                        item.key as keyof GraphSettings,
+                        Number(
+                          e.target.value,
+                        ) as GraphSettings[keyof GraphSettings],
+                      )
+                    }
+                    className="w-full cursor-pointer accent-foreground"
+                  />
+                </label>
+              );
+            })}
+          </fieldset>
 
-              <div className="space-y-4">
-                <p className="text-xs font-bold uppercase tracking-wider">
-                  Dimensions & speeds
-                </p>
-                {sliderSettings.map((item) => {
-                  const value =
-                    (settings[item.key as keyof GraphSettings] as number) ??
-                    (defaultSettings[
-                      item.key as keyof GraphSettings
-                    ] as number);
-                  return (
-                    <div key={item.key} className="space-y-1">
-                      <div className="flex justify-between text-xs font-bold">
-                        <span>{item.label}</span>
-                        <span className="font-mono text-accent">{value}</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={item.min}
-                        max={item.max}
-                        step={item.step}
-                        value={value}
-                        onChange={(e) =>
-                          updateSetting(
-                            item.key as keyof GraphSettings,
-                            Number(
-                              e.target.value,
-                            ) as GraphSettings[keyof GraphSettings],
-                          )
-                        }
-                        className="w-full cursor-pointer accent-accent"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              <SecondaryButton
-                onClick={exportSettings}
-                className="w-full text-xs"
-              >
-                {exportStatus || "Copy settings JSON"}
-              </SecondaryButton>
-            </div>
-          </div>
-        </div>
-      )}
+          <Button type="button" onClick={exportSettings}>
+            {exportStatus || "Copy settings JSON"}
+          </Button>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

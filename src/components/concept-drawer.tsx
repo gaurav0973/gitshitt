@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Lightbulb } from "lucide-react";
+import { ChatMarkdown } from "@/components/chat-markdown";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent } from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
-import { ChatMarkdown } from "./chat-markdown";
-import { LightbulbIcon, ArrowRightIcon } from "./icons";
-import { PillTab } from "./buttons";
 import type { GitContext } from "@/lib/validators/chat";
 
 interface ChatMessage {
@@ -46,10 +49,6 @@ function ConceptIntuitionDrawer({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
-
-  if (!open) {
-    return null;
-  }
 
   const atChatLimit =
     chatLimit !== undefined && chatUsed !== undefined && chatUsed >= chatLimit;
@@ -195,50 +194,31 @@ function ConceptIntuitionDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-foreground/20">
-      <button
-        type="button"
-        aria-label="Close drawer"
-        className="flex-1"
-        onClick={onClose}
-      />
-      <aside className="flex h-full w-full max-w-md flex-col border-l-2 border-foreground bg-card shadow-pop-lg">
-        <div className="flex items-center justify-between border-b-2 border-border px-5 py-4">
-          <div>
-            <h2 className="font-heading text-lg font-bold">
-              Concept Intuition
-            </h2>
-            {chatLimit !== undefined && chatUsed !== undefined ? (
-              <p className="text-xs text-muted-foreground">
-                {chatUsed}/{chatLimit} messages today
-              </p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border-2 border-foreground px-3 py-1 text-sm font-bold"
-          >
-            Close
-          </button>
-        </div>
+    <Drawer open={open} onOpenChange={(next) => !next && onClose()}>
+      <DrawerContent
+        title="Concept intuition"
+        description={
+          chatLimit !== undefined && chatUsed !== undefined
+            ? `${chatUsed}/${chatLimit} messages today`
+            : undefined
+        }
+        className="w-[min(28rem,100vw)]"
+      >
+        <Segmented
+          label="Chat mode"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "git", label: "Git tutor" },
+            { value: "general", label: "General" },
+          ]}
+          className="w-fit shrink-0"
+        />
 
-        <div className="flex gap-2 border-b-2 border-border px-5 py-3">
-          <PillTab active={mode === "git"} onClick={() => setMode("git")}>
-            Git tutor
-          </PillTab>
-          <PillTab
-            active={mode === "general"}
-            onClick={() => setMode("general")}
-          >
-            General
-          </PillTab>
-        </div>
-
-        <div className="flex-1 space-y-3 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
           {messages.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Ask about Git commands, merge shapes, or what to try next in the
+              Ask about Git commands, merge shapes or what to try next in the
               sandbox.
             </p>
           ) : null}
@@ -246,8 +226,8 @@ function ConceptIntuitionDrawer({
             <div
               key={`${message.role}-${index}`}
               className={cn(
-                "max-w-[85%] rounded-2xl border-2 border-border px-4 py-3 text-sm",
-                message.role === "user" ? "ml-auto bg-muted" : "bg-card",
+                "max-w-[85%] rounded-xl border border-card-edge px-4 py-3 text-sm",
+                message.role === "user" && "ml-auto bg-muted",
               )}
             >
               {message.role === "assistant" ? (
@@ -263,18 +243,21 @@ function ConceptIntuitionDrawer({
           ))}
           <div ref={messagesEndRef} />
           {error ? (
-            <p className="text-xs font-semibold text-red-600">{error}</p>
+            <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+              {error}
+            </p>
           ) : null}
         </div>
 
-        <div className="border-t-2 border-border p-4">
+        <div className="shrink-0">
           {atChatLimit ? (
-            <p className="mb-3 text-xs font-semibold text-red-600">
+            <p className="mb-3 text-xs text-red-700 dark:text-red-400">
               Daily chat limit reached. Upgrade to Pro for more messages.
             </p>
           ) : null}
           <div className="flex gap-2">
-            <input
+            <Input
+              aria-label="Your question"
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
@@ -289,20 +272,18 @@ function ConceptIntuitionDrawer({
                   : "Ask about what just happened…"
               }
               disabled={atChatLimit}
-              className="input-field flex-1 text-sm disabled:opacity-50"
             />
-            <button
+            <Button
               type="button"
               onClick={() => void sendMessage()}
               disabled={loading || !input.trim() || atChatLimit}
-              className="rounded-full border-2 border-foreground bg-accent px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
             >
               Send
-            </button>
+            </Button>
           </div>
         </div>
-      </aside>
-    </div>
+      </DrawerContent>
+    </Drawer>
   );
 }
 
@@ -317,8 +298,9 @@ export function ConceptIntuitionFab({
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={() => {
           if (!isSignedIn) {
             window.location.href = "/sign-in";
@@ -326,26 +308,12 @@ export function ConceptIntuitionFab({
           }
           setOpen(true);
         }}
-        aria-label="Open Concept Intuition — ask a first-principles question"
-        title="Concept Intuition — First Principles"
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border-2 border-foreground bg-card py-1.5 pl-1.5 pr-4 shadow-pop transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_#1E293B] active:translate-y-0.5 active:shadow-[2px_2px_0_0_#1E293B]"
+        aria-label="Ask the AI tutor"
+        className="fixed right-4 bottom-4 z-40 bg-background/80 backdrop-blur-md"
       >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-foreground bg-tertiary text-foreground">
-          <LightbulbIcon />
-        </span>
-        <span className="flex flex-col items-start leading-tight">
-          <span className="font-heading text-sm font-bold text-foreground">
-            Ask
-          </span>
-          <span className="hidden text-[10px] font-medium text-muted-foreground sm:inline">
-            Concept intuition
-          </span>
-        </span>
-        <ArrowRightIcon
-          size={14}
-          className="ml-1 hidden text-foreground sm:inline"
-        />
-      </button>
+        <Lightbulb aria-hidden="true" />
+        Ask
+      </Button>
 
       <ConceptIntuitionDrawer
         open={open}
@@ -358,6 +326,3 @@ export function ConceptIntuitionFab({
     </>
   );
 }
-
-/** @deprecated Use ConceptIntuitionFab */
-export const ConceptIntuitionBanner = ConceptIntuitionFab;

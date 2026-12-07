@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { SecondaryButton } from "@/components/playful/buttons";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface GoalBarProps {
   label: string;
@@ -26,41 +27,44 @@ export function GoalBar({
   const [shown, setShown] = useState(0);
 
   return (
-    <div className="max-h-40 shrink-0 overflow-y-auto rounded-xl border-2 border-foreground bg-card px-3 py-2">
+    <div className="card-chai max-h-40 shrink-0 overflow-y-auto px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1 basis-60">
-          <p className="text-sm font-bold">
+          <p
+            className={cn(
+              "text-sm font-semibold",
+              done && "text-green-700 dark:text-green-400",
+            )}
+          >
             {done ? "Solved" : label}: {title}
           </p>
           <p className="text-xs text-muted-foreground">{goal}</p>
         </div>
         <div className="flex flex-wrap gap-1">
           {!done && shown < hints.length ? (
-            <SecondaryButton
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               onClick={() => setShown(shown + 1)}
-              className="px-3 py-1 text-xs"
             >
               {shown ? "Next hint" : "Show hint"}
-            </SecondaryButton>
+            </Button>
           ) : null}
           {onRestart ? (
-            <SecondaryButton
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               onClick={onRestart}
-              className="px-3 py-1 text-xs"
             >
               Restart
-            </SecondaryButton>
+            </Button>
           ) : null}
           {onExit ? (
-            <SecondaryButton
-              type="button"
-              onClick={onExit}
-              className="px-3 py-1 text-xs"
-            >
+            <Button variant="outline" size="sm" type="button" onClick={onExit}>
               Exit lesson
-            </SecondaryButton>
+            </Button>
           ) : null}
         </div>
       </div>

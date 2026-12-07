@@ -1,6 +1,8 @@
 "use client";
 
 import type React from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -575,33 +577,44 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
   const graphTranslateY = autoGraphTranslateY + panOffset.y;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-card">
-      <div className="flex items-center justify-between gap-3 border-b-2 border-border bg-muted/50 px-3 py-2">
-        <p className="text-xs font-bold text-muted-foreground">
+    <div className="flex h-full w-full flex-col overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-card-edge px-3 py-1.5">
+        <p className="text-xs text-muted-foreground">
           {nodes.length} commits · {gitState.branches.size} branches
         </p>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleZoomOut}
-            className="pill-tab px-2 py-1 text-xs"
+            aria-label="Zoom out"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "px-2",
+            )}
           >
             −
           </button>
-          <span className="w-12 text-center text-xs font-bold text-foreground">
+          <span className="w-12 text-center text-xs text-foreground">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={handleZoomIn}
-            className="pill-tab px-2 py-1 text-xs"
+            aria-label="Zoom in"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "px-2",
+            )}
           >
             +
           </button>
           <button
             type="button"
             onClick={handleResetView}
-            className="pill-tab bg-tertiary px-2 py-1 text-xs"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "px-2 text-xs",
+            )}
           >
             Reset
           </button>
@@ -611,7 +624,7 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
       {/* SVG Canvas */}
       <div
         ref={canvasRef}
-        className={`flex flex-1 overflow-auto scrollbar-hide select-none bg-background dot-grid ${isPanning ? "cursor-grabbing" : "cursor-grab"}`}
+        className={`flex flex-1 overflow-auto scrollbar-hide select-none ${isPanning ? "cursor-grabbing" : "cursor-grab"}`}
         style={{ touchAction: "none" }}
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handleCanvasPointerMove}
@@ -621,7 +634,7 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
       >
         {nodes.length === 0 ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-            <p className="text-base font-bold text-foreground">
+            <p className="text-base font-medium text-foreground">
               No commits yet
             </p>
             <p className="text-sm">Run your first git commit in the terminal</p>
@@ -630,26 +643,11 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
           <svg
             width={maxX}
             height={maxY}
-            className="self-center-safe bg-card"
+            className="self-center-safe"
             style={{ minWidth: "100%", minHeight: "100%" }}
           >
             <title>Git commit graph</title>
             <defs>
-              <filter
-                id="clay-note-shadow"
-                x="-20%"
-                y="-20%"
-                width="140%"
-                height="140%"
-              >
-                <feDropShadow
-                  dx="0"
-                  dy="3"
-                  stdDeviation="3"
-                  floodColor="#8B7765"
-                  floodOpacity="0.18"
-                />
-              </filter>
               <style>{`
                   @keyframes pulse {
                       0%, 100% {
@@ -992,18 +990,17 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                             y={hashRectY}
                             width={hashBgWidth}
                             height={hashHeight}
-                            fill="#FCF1D1"
+                            fill="var(--muted)"
                             rx="8"
-                            filter="url(#clay-note-shadow)"
                           />
 
                           {/* Commit hash text (abbreviated) */}
                           <text
                             x={gitConfig.COMMIT_RADIUS + 12}
                             y={gitConfig.MESSAGE_OFFSET}
-                            fill="#2D3436"
+                            fill="var(--foreground)"
                             fontSize={hashFontSize}
-                            fontFamily="monospace"
+                            fontFamily="var(--font-mono)"
                             className="pointer-events-none select-none"
                             transform={`rotate(${counterRotation} ${gitConfig.COMMIT_RADIUS + 12} ${gitConfig.MESSAGE_OFFSET})`}
                           >
@@ -1035,20 +1032,20 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                                       40,
                                     )}
                                     height={branchLabelHeight}
-                                    fill={getBranchColor(
+                                    fill="var(--card)"
+                                    stroke={getBranchColor(
                                       branchName,
                                       branchName === gitState.currentBranch,
                                       gitConfig,
                                     )}
                                     rx="8"
-                                    filter="url(#clay-note-shadow)"
                                   />
                                   <text
                                     x={gitConfig.COMMIT_RADIUS + 12}
                                     y={branchLabelY + branchFontSize + 2}
-                                    fill="#2D3436"
+                                    fill="var(--foreground)"
                                     fontSize={branchFontSize}
-                                    fontFamily="var(--font-nunito), sans-serif"
+                                    fontFamily="var(--font-manrope)"
                                     fontWeight="bold"
                                     className="pointer-events-none select-none"
                                     transform={`rotate(${counterRotation} ${gitConfig.COMMIT_RADIUS + 12} ${branchLabelY + branchFontSize + 2})`}
@@ -1096,9 +1093,9 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                                   50,
                                 )}
                                 height={branchLabelHeight}
-                                fill={labelColor}
+                                fill="var(--card)"
+                                stroke={labelColor}
                                 rx="8"
-                                filter="url(#clay-note-shadow)"
                               />
                               <text
                                 x={gitConfig.COMMIT_RADIUS + 12}
@@ -1108,9 +1105,9 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                                   branchFontSize +
                                   2
                                 }
-                                fill="#2D3436"
+                                fill="var(--foreground)"
                                 fontSize={branchFontSize}
-                                fontFamily="var(--font-nunito), sans-serif"
+                                fontFamily="var(--font-manrope)"
                                 fontWeight="bold"
                                 className="pointer-events-none select-none"
                                 transform={`rotate(${counterRotation} ${gitConfig.COMMIT_RADIUS + 12} ${branchLabelStartY - branchLabelOffset + branchFontSize + 2})`}
@@ -1143,7 +1140,7 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                               60,
                             );
                             return (
-                              <g filter="url(#clay-note-shadow)">
+                              <g>
                                 <rect
                                   x={gitConfig.COMMIT_RADIUS + 8}
                                   y={messageStartY}
@@ -1157,7 +1154,7 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                                   y={messageStartY}
                                   width={bgWidth}
                                   height={4}
-                                  fill="#FFFFFF"
+                                  fill="var(--card)"
                                   opacity="0.45"
                                   rx="10"
                                 />
@@ -1175,9 +1172,9 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                               <text
                                 x={gitConfig.COMMIT_RADIUS + 12}
                                 y={messageStartY + messageFontSize}
-                                fill="#2D3436"
+                                fill="var(--foreground)"
                                 fontSize={messageFontSize}
-                                fontFamily="var(--font-nunito), sans-serif"
+                                fontFamily="var(--font-manrope)"
                                 fontWeight="600"
                                 className="pointer-events-none select-none"
                                 transform={`rotate(${counterRotation} ${gitConfig.COMMIT_RADIUS + 12} ${messageStartY + messageFontSize})`}
@@ -1226,16 +1223,16 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
                                   40,
                                 )}
                                 height={tagHeight}
-                                fill={gitConfig.TAG_COLOR}
+                                fill="var(--card)"
+                                stroke={gitConfig.TAG_COLOR}
                                 rx="8"
-                                filter="url(#clay-note-shadow)"
                               />
                               <text
                                 x={gitConfig.COMMIT_RADIUS + 12}
                                 y={tagY + tagFontSize + 2}
-                                fill="#2D3436"
+                                fill="var(--foreground)"
                                 fontSize={tagFontSize}
-                                fontFamily="var(--font-nunito), sans-serif"
+                                fontFamily="var(--font-manrope)"
                                 fontWeight="bold"
                                 className="pointer-events-none select-none"
                                 transform={`rotate(${counterRotation} ${gitConfig.COMMIT_RADIUS + 12} ${tagY + tagFontSize + 2})`}
@@ -1290,7 +1287,7 @@ export const GitGraphComponent: React.FC<GitGraphProps> = ({
       </div>
 
       {/* Legend */}
-      <div className="border-t border-slate-700 px-4 py-2 bg-slate-900 text-md text-slate-400 space-y-1">
+      <div className="space-y-1 border-t border-card-edge px-4 py-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
           <div
             className="w-3 h-3 rounded-full"

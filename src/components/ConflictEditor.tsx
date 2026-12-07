@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import {
-  PillTab,
-  PrimaryLink,
-  SecondaryButton,
-} from "@/components/playful/buttons";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import {
   conflictSides,
   hasConflictMarkers,
@@ -52,32 +50,32 @@ export function ConflictEditor({
     : merge.conflicts[0];
   const abort =
     kind === "stash" ? null : (
-      <SecondaryButton
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         onClick={() => onRun(`git ${kind} --abort`)}
-        className="px-3 py-1.5 text-xs"
       >
         Abort {kind}
-      </SecondaryButton>
+      </Button>
     );
 
   if (!path) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
-        <p className="font-heading text-lg font-extrabold">
-          All conflicts resolved
-        </p>
+        <p className="text-lg font-medium">All conflicts resolved</p>
         <p className="text-sm text-muted-foreground">
           One step left: run {finish} to finish.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
-          <SecondaryButton
+          <Button
+            variant="outline"
+            size="sm"
             type="button"
             onClick={() => onRun(finish ?? "git commit")}
-            className="px-3 py-1.5 text-xs"
           >
             Complete {kind}
-          </SecondaryButton>
+          </Button>
           {abort}
         </div>
       </div>
@@ -103,19 +101,13 @@ export function ConflictEditor({
 
   return (
     <div className="flex h-full flex-col gap-2 overflow-y-auto p-3">
-      <div className="flex flex-wrap items-center gap-1">
-        {merge.conflicts.map((file) => (
-          <PillTab
-            key={file}
-            type="button"
-            active={file === path}
-            onClick={() => setSelected(file)}
-            className="px-3 py-1"
-          >
-            {file}
-          </PillTab>
-        ))}
-      </div>
+      <Segmented
+        label="Conflicted file"
+        value={path}
+        onChange={setSelected}
+        options={merge.conflicts.map((file) => ({ value: file, label: file }))}
+        className="w-fit shrink-0"
+      />
 
       <div className="grid gap-2 sm:grid-cols-2">
         <Side title={`Yours (${state.currentBranch})`} content={ours} />
@@ -123,48 +115,52 @@ export function ConflictEditor({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <SecondaryButton
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           onClick={() => onEdit(path, keep("ours"))}
-          className="px-3 py-1.5 text-xs"
         >
           Keep yours
-        </SecondaryButton>
-        <SecondaryButton
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           onClick={() => onEdit(path, keep("theirs"))}
-          className="px-3 py-1.5 text-xs"
         >
           Keep theirs
-        </SecondaryButton>
-        <SecondaryButton
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           onClick={() => onEdit(path, keep("both"))}
-          className="px-3 py-1.5 text-xs"
         >
           Keep both
-        </SecondaryButton>
+        </Button>
       </div>
 
-      <label className="flex min-h-32 flex-1 flex-col gap-1 text-xs font-bold">
+      <label className="flex min-h-32 flex-1 flex-col gap-1 text-xs font-medium">
         Result {content === undefined ? "(file will be deleted)" : ""}
         <textarea
           value={content ?? ""}
           onChange={(event) => onEdit(path, event.target.value)}
           spellCheck={false}
-          className="min-h-0 flex-1 resize-none rounded-xl border-2 border-foreground bg-card p-2 font-mono text-sm font-normal"
+          className="min-h-0 flex-1 resize-none rounded-md border border-card-edge bg-background/60 p-2 font-mono text-sm font-normal outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
       </label>
 
       <div className="flex flex-wrap items-center gap-2">
-        <SecondaryButton
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           disabled={unfinished}
           onClick={() => onRun(`git add ${quote(path)}`)}
-          className="px-3 py-1.5 text-xs disabled:opacity-40"
         >
           Mark resolved
-        </SecondaryButton>
+        </Button>
         {abort}
         {unfinished ? (
           <span className="text-xs text-muted-foreground">
@@ -179,8 +175,8 @@ export function ConflictEditor({
 
 function Side({ title, content }: { title: string; content?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border-2 border-border bg-muted p-2">
-      <p className="mb-1 text-xs font-bold">{title}</p>
+    <div className="min-w-0 rounded-md border border-card-edge p-2">
+      <p className="mb-1 text-xs font-medium">{title}</p>
       <pre className="max-h-28 overflow-auto font-mono text-xs">
         {content ?? "(deleted)"}
       </pre>
@@ -197,7 +193,7 @@ function LockedEditor({
 }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 overflow-y-auto p-4 text-center">
-      <p className="font-heading text-lg font-extrabold">
+      <p className="text-lg font-medium">
         {files.length ? "Conflict!" : "Conflicts resolved"}
       </p>
       {files.length ? (
@@ -218,9 +214,9 @@ function LockedEditor({
       <p className="text-sm">
         Pro adds a visual editor: compare both sides and resolve in one click.
       </p>
-      <PrimaryLink href="/payment" className="px-4 py-2 text-sm">
-        Get Pro — ₹149
-      </PrimaryLink>
+      <Button asChild size="sm">
+        <Link href="/payment">Get Pro, ₹149</Link>
+      </Button>
     </div>
   );
 }
